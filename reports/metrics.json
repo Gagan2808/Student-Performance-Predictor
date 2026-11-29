@@ -1,0 +1,155 @@
+{
+  "trained_at": "2026-11-29T22:05:00+00:00",
+  "data": {
+    "rows": 1010,
+    "duplicate_rows": 10,
+    "missing_values": {
+      "study_hours_per_week": 42,
+      "attendance_pct": 21,
+      "sleep_hours": 27,
+      "parental_education": 36
+    },
+    "clean_rows": 1000,
+    "train_rows": 800,
+    "test_rows": 200
+  },
+  "regression": {
+    "best_model": "Gradient Boosting",
+    "cv": {
+      "Linear Regression": {
+        "rmse_mean": 5.967299531688777,
+        "rmse_std": 0.4190337051050968,
+        "mae_mean": 4.709023976314461,
+        "mae_std": 0.37806626239917196,
+        "r2_mean": 0.6620190837566339,
+        "r2_std": 0.04558999938824716
+      },
+      "Ridge Regression": {
+        "rmse_mean": 5.966956395738302,
+        "rmse_std": 0.4181456372022413,
+        "mae_mean": 4.7085843463659565,
+        "mae_std": 0.3774065761919634,
+        "r2_mean": 0.6620635647166824,
+        "r2_std": 0.045486511585387863
+      },
+      "Random Forest": {
+        "rmse_mean": 6.320124765394521,
+        "rmse_std": 0.4070113446812586,
+        "mae_mean": 4.959415593462295,
+        "mae_std": 0.3076054264160601,
+        "r2_mean": 0.621150491578141,
+        "r2_std": 0.04734546866179002
+      },
+      "Gradient Boosting": {
+        "rmse_mean": 5.532715461381668,
+        "rmse_std": 0.4471177163316,
+        "mae_mean": 4.322562507213052,
+        "mae_std": 0.3197936480587371,
+        "r2_mean": 0.7090543811886428,
+        "r2_std": 0.0458824851502783
+      }
+    },
+    "test": {
+      "mae": 4.267888039654775,
+      "rmse": 5.205628949716077,
+      "r2": 0.7136947354595655,
+      "within_5_points_pct": 67.5
+    }
+  },
+  "classification": {
+    "best_model": "Logistic Regression",
+    "cv": {
+      "Logistic Regression": {
+        "balanced_accuracy_mean": 0.8002310190975788,
+        "balanced_accuracy_std": 0.01907042596786603,
+        "f1_mean": 0.8694967833589423,
+        "f1_std": 0.02330004030288546,
+        "accuracy_mean": 0.7975,
+        "accuracy_std": 0.029738443133425805,
+        "roc_auc_mean": 0.8835315469412137,
+        "roc_auc_std": 0.023658316059553326
+      },
+      "Random Forest": {
+        "balanced_accuracy_mean": 0.7637371578272693,
+        "balanced_accuracy_std": 0.042315861920301824,
+        "f1_mean": 0.9171712232916425,
+        "f1_std": 0.013064863537750862,
+        "accuracy_mean": 0.8612499999999998,
+        "accuracy_std": 0.02143303524935282,
+        "roc_auc_mean": 0.892356845943709,
+        "roc_auc_std": 0.021065484429517313
+      }
+    },
+    "test": {
+      "accuracy": 0.785,
+      "balanced_accuracy": 0.75,
+      "fail_recall": 0.7,
+      "precision": 0.9379310344827586,
+      "recall": 0.8,
+      "f1": 0.8634920634920635,
+      "roc_auc": 0.8670588235294118,
+      "confusion_matrix": [
+        [
+          21,
+          9
+        ],
+        [
+          34,
+          136
+        ]
+      ]
+    }
+  },
+  "feature_importance": [
+    {
+      "feature": "previous_score",
+      "importance": 4.980114834651697,
+      "std": 0.3362367964645551
+    },
+    {
+      "feature": "study_hours_per_week",
+      "importance": 1.6542055229126984,
+      "std": 0.2059846507456609
+    },
+    {
+      "feature": "sleep_hours",
+      "importance": 1.3202290082494517,
+      "std": 0.23967711614883042
+    },
+    {
+      "feature": "attendance_pct",
+      "importance": 1.1030424190657073,
+      "std": 0.11394051102854447
+    },
+    {
+      "feature": "motivation_level",
+      "importance": 0.9367483513224331,
+      "std": 0.24509184262122694
+    },
+    {
+      "feature": "assignments_completed_pct",
+      "importance": 0.2675864589769601,
+      "std": 0.12204567393876473
+    },
+    {
+      "feature": "tutoring_sessions_per_month",
+      "importance": 0.2421841750369877,
+      "std": 0.07828768399247754
+    },
+    {
+      "feature": "parental_education",
+      "importance": 0.11633743843326823,
+      "std": 0.03197351992828666
+    },
+    {
+      "feature": "extracurricular",
+      "importance": -8.332549036911274e-05,
+      "std": 0.005402460900399455
+    },
+    {
+      "feature": "internet_access",
+      "importance": -0.0012901171317533766,
+      "std": 0.01714815216207563
+    }
+  ]
+}
