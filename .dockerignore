@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+venv
+.env
+instance/
+run/
+logs/
+backups/
+reports/doctor/
+models/*.joblib
+**/__pycache__
+.pytest_cache
+.ruff_cache
+docs/*.png
+*.bat

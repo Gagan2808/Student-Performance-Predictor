@@ -1,10 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "student-performance-predictor"
-version = "1.0.0"
-description = "Predict student academic performance with Scikit-learn and explore it in a Streamlit dashboard."
+version = "2.0.0"
+description = "Multi-user student performance platform: ML predictions, secure accounts, admin panel and system doctor."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+student_platform = ["static/**/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -21,3 +35,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 "app.py" = ["E402"]      # imports follow the sys.path setup
 "train.py" = ["E402"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies/parameters as default values by design.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.params.Depends"]

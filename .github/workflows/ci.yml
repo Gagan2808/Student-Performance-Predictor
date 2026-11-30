@@ -10,6 +10,16 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: spp
+          POSTGRES_PASSWORD: spp
+          POSTGRES_DB: spp_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U spp" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,10 +27,21 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+        run: pip install -r requirements-dev.txt && pip install --no-deps -e .
       - name: Lint
         run: ruff check . && ruff format --check .
-      - name: Train models
-        run: python train.py
-      - name: Run tests
+      - name: Initialise (.env, database, model)
+        run: python -m student_platform.cli init
+      - name: Tests (SQLite)
         run: pytest
+      - name: Platform tests (PostgreSQL)
+        env:
+          TEST_DATABASE_URL: postgresql://spp:spp@127.0.0.1:5432/spp_test
+        run: pytest tests/test_platform_auth.py tests/test_platform_data.py tests/test_platform_system.py
+      - name: Student System Doctor (fails the build on any ERROR)
+        run: python -m student_platform.doctor --fix
+      - name: Launcher start / health / stop
+        run: |
+          python -m student_platform.launcher start --no-browser
+          curl -fsS http://127.0.0.1:8000/api/health
+          python -m student_platform.launcher stop
