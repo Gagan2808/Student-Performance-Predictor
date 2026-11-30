@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project: trained models are rebuilt with `python train.py` (pickles are tied to library versions)
+models/*.joblib

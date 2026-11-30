@@ -1,0 +1,23 @@
+[project]
+name = "student-performance-predictor"
+version = "1.0.0"
+description = "Predict student academic performance with Scikit-learn and explore it in a Streamlit dashboard."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"app.py" = ["E402"]      # imports follow the sys.path setup
+"train.py" = ["E402"]
