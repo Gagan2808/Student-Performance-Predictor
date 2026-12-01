@@ -233,3 +233,6 @@ backups/
 reports/doctor/
 logs/
 train.py.bak-*
+
+# The Windows app keeps its build resources (icon, packaging scripts) in apps/desktop/build/: not output
+!apps/desktop/build/
