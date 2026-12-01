@@ -64,6 +64,7 @@ class Settings:
     log_level: str = "INFO"
     log_dir: Path = field(default_factory=lambda: ROOT_DIR / "logs")
     backup_dir: Path = field(default_factory=lambda: ROOT_DIR / "backups")
+    releases_dir: Path = field(default_factory=lambda: ROOT_DIR / "instance" / "releases")
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
@@ -135,6 +136,7 @@ def load_settings(environ: dict[str, str] | None = None, env_file: Path | None =
 
     log_dir = Path(get("LOG_DIR", str(ROOT_DIR / "logs")))
     backup_dir = Path(get("BACKUP_DIR", str(ROOT_DIR / "backups")))
+    releases_dir = Path(get("RELEASES_DIR", str(ROOT_DIR / "instance" / "releases")))
 
     return Settings(
         env=env,
@@ -148,6 +150,7 @@ def load_settings(environ: dict[str, str] | None = None, env_file: Path | None =
         log_level=get("LOG_LEVEL", "INFO").upper(),
         log_dir=log_dir if log_dir.is_absolute() else ROOT_DIR / log_dir,
         backup_dir=backup_dir if backup_dir.is_absolute() else ROOT_DIR / backup_dir,
+        releases_dir=releases_dir if releases_dir.is_absolute() else ROOT_DIR / releases_dir,
         smtp_host=smtp_host,
         smtp_port=to_int("SMTP_PORT", 587, 1, 65535),
         smtp_user=get("SMTP_USER"),

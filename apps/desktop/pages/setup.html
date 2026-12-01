@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect · Student Platform</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <img src="../build/icon.png" alt="">
+    <h1>Connect to your school</h1>
+    <p>Enter the address of your school's Student Platform. Your teacher can give it to you.</p>
+    <form id="form" novalidate>
+      <label for="server">Platform address</label>
+      <input id="server" type="url" inputmode="url" autocomplete="url" placeholder="https://students.yourschool.org" required>
+      <p class="hint">You only need to do this once.</p>
+      <p class="error" id="error" role="alert"></p>
+      <button id="connect" type="submit">Connect</button>
+    </form>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>

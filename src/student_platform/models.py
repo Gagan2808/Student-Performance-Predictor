@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -107,3 +107,61 @@ class AuditLog(Base):
     event: Mapped[str] = mapped_column(String(60), index=True)
     detail: Mapped[str] = mapped_column(String(255), default="")
     ip: Mapped[str] = mapped_column(String(64), default="")
+
+
+class AppRelease(Base):
+    """An installable app package (Android APK, Windows installer, macOS build)."""
+
+    __tablename__ = "app_releases"
+    __table_args__ = (UniqueConstraint("platform", "version", name="uq_release_platform_version"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    platform: Mapped[str] = mapped_column(String(20), index=True)  # android | windows | macos
+    version: Mapped[str] = mapped_column(String(20))  # semantic version, e.g. 1.2.0
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)  # draft | published | withdrawn
+    storage: Mapped[str] = mapped_column(String(10), default="file")  # file (uploaded here) | url (hosted elsewhere)
+    file_name: Mapped[str] = mapped_column(String(120), default="")
+    external_url: Mapped[str] = mapped_column(String(500), default="")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    sha256: Mapped[str] = mapped_column(String(64), default="")
+    sha512_b64: Mapped[str] = mapped_column(String(100), default="")  # used by the Windows auto-updater
+    min_os: Mapped[str] = mapped_column(String(60), default="")
+    download_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DownloadEvent(Base):
+    """One download of a release (no personal data: platform/day statistics only)."""
+
+    __tablename__ = "download_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    release_id: Mapped[int] = mapped_column(ForeignKey("app_releases.id", ondelete="CASCADE"), index=True)
+    platform: Mapped[str] = mapped_column(String(20), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class Notification(Base):
+    """A message shown to every student (announcements, new app versions)."""
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), default="announcement")  # announcement | update
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(String(500), default="")
+    link: Mapped[str] = mapped_column(String(200), default="")  # in-app link such as #/download
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class NotificationRead(Base):
+    """When each user last opened their notifications (separate table: no change to `users`)."""
+
+    __tablename__ = "notification_reads"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    last_read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

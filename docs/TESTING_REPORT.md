@@ -44,10 +44,48 @@ Chromium via Playwright, Docker 29). "Not tested" items are listed honestly at t
 8. Email validation: `.test` addresses are rejected by design. The admin CLI now validates emails the same way
    the website does, so an admin can't be created with an address that can never log in.
 
+## App download & installation system (2026-12-01)
+
+| Area | How it was tested | Result |
+|---|---|---|
+| Automated tests | `pytest`: 79 tests on SQLite (incl. 10 for releases, downloads, update feeds, notifications, PWA); 49 platform tests on PostgreSQL 16 | ✅ all passed |
+| Upload validation | Real APK and real 82 MB installer accepted; text file renamed `.apk`, unsigned APK, APK renamed `.exe`, truncated `MZ` file, duplicate version, bad version all **rejected** | ✅ |
+| **Android app: build** | Gradle 8.14 / AGP 8.13: debug APK, release APK (R8-shrunk, 0.8 MB) and Play bundle (AAB); `apksigner verify` (v2 signature), `zipalign -c`, `aapt2 dump badging` (targetSdk 35), bridge methods kept after shrinking | ✅ |
+| **Android app: on a device** | Android 11 emulator (software CPU emulation): install → splash → server setup (address checked) → platform loads → **registered a student through the app UI** → account and session appear in the shared database, marked `StudentPlatformApp/android/1.0.0` | ✅ |
+| Android notifications | Admin sent an announcement on the website → background worker (forced run) → **real system notification** "Mock exam on Friday" in the notification shade | ✅ |
+| Android updates | Admin published a genuine 1.1.0 APK → app showed "Version 1.1.0 is available (you have 1.0.0)" with the release notes | ✅ |
+| Android release build | Installs and starts; **refuses plain http** ("only connects over https://"); **upgrades in place 1.0.0 → 1.1.0** (same key); downgrade refused; uninstalls cleanly | ✅ |
+| **Windows app: build** | `npm run dist:win` → `StudentPlatform-Setup-1.0.0.exe` (one-click NSIS, 82 MB); contents inspected (app archive, Electron runtime, `app.asar`); `.exe` icon (7 sizes) and version info set | ✅ |
+| Windows app logic | Same code run on Linux under a virtual display (Playwright + Electron): setup screen; invalid, public-http and non-platform addresses rejected with clear messages; connects; app user agent and bridge present; "Download app" hidden inside the app; register and login; notification permission granted only to the platform; navigation to other sites blocked; server down → offline page → back automatically; restart keeps server and login | ✅ |
+| Windows update feed | `latest.yml` served with the uploaded installer's SHA-512, and the file is downloadable at the feed URL (pytest) | ✅ |
+| **PWA** | Chromium: no installability errors, manifest parsed without errors, service worker active; cache holds 11 static files and **0 API responses**; offline → offline page → recovers by itself; new deploy → "Update now" bar → nothing switches until clicked → reloads on the new version | ✅ |
+| Download page | Pixel 7, iPhone 13, Windows, Mac, Linux/Firefox: correct recommendation each time (Android app / browser install with Safari steps / Windows app / browser install / Firefox advice); no Mac button (no Mac build); other devices' installers only in a collapsed section; downloads arrive with the **same SHA-256 the page shows**; no horizontal overflow on phones | ✅ |
+| Admin App management | Uploaded the real Windows installer through the page (progress bar), published with "Notify all students", availability switches, download statistics | ✅ |
+| Notifications | Bell count, list, mark-as-read; admin announcement validation (no external links, no markup); students can't send | ✅ |
+
+### Bugs found by this testing and fixed
+
+1. **Older Android WebViews (Chromium 83, Android 11 without updates) couldn't run the site**: the `||=`
+   operator and `replaceChildren()` aren't supported there. Fixed, with a polyfill and a regression test.
+2. **A cached broken script could get stuck on devices**: the service worker served `/static/` files cache-first,
+   and the "Update now" button lived in the stuck script. Fixed by serving scripts and styles from versioned
+   addresses (`/v/<fingerprint>/static/...`).
+3. "Update now" did nothing on a visitor's first-ever page load. It now reloads whenever the student chooses to update.
+4. The Android update dialog could crash on a device without a browser. Now it shows a message instead.
+5. The `hidden` attribute was overridden by CSS (bell count, upload form). Fixed globally.
+6. The download page showed other devices' installers too prominently. They're now in a collapsed section.
+7. Deleting a release left its "new version" notification behind. Now removed with it.
+8. The Windows installer build needed Wine (which crashes in this environment). It now uses electron-builder's
+   built-in uninstaller extractor, so it builds on Linux, macOS or Windows.
+
 ## Not tested here (needs your environment)
 
 | Item | Why | What to do |
 |---|---|---|
+| **Installing the Windows `.exe` on a real Windows PC** | No Windows machine available; Wine crashes in this environment. The installer was built and inspected, and the app's code was tested on Linux. | Run the installer once: shortcut, start, login, uninstall via Settings → Apps |
+| Windows auto-update end to end | Needs two installed versions on Windows | Publish 1.0.1 in Admin → Apps, then *Help → Check for updates* |
+| Android on a physical phone / newer Android | Tested on an Android 11 emulator only | Install the APK on one real phone (Android 8+) |
+| iPhone "Add to Home Screen" | No Apple device; Safari steps written from Apple's documented flow | Try it on one iPhone |
 | **`.bat` scripts on Windows** | No Windows machine in the test environment. The scripts are thin wrappers around the Python launcher, which *was* tested; batch syntax was reviewed and line endings are CRLF. | Run `setup.bat`, `start.bat`, `stop.bat`, `health-check.bat` once and report any message |
 | **Live cloud deployment** | Needs your hosting account | Follow [DEPLOYMENT.md](DEPLOYMENT.md), then Admin → System → Run check |
 | **Real email sending** | Needs SMTP credentials | Configure `SMTP_*` and use "Forgot password?" once |

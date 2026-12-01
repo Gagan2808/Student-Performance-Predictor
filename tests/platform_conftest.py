@@ -34,6 +34,7 @@ def configure_env(monkeypatch, tmp_path, **overrides):
         "DATABASE_URL": os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
         "LOG_DIR": str(tmp_path / "logs"),
         "BACKUP_DIR": str(tmp_path / "backups"),
+        "RELEASES_DIR": str(tmp_path / "releases"),
         "PUBLIC_BASE_URL": "http://testserver",
         **overrides,
     }

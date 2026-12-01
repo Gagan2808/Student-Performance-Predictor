@@ -33,6 +33,21 @@ and the ML model. It explains each problem in plain language, **repairs safe pro
 
 ![System doctor in the admin panel](docs/platform-admin-doctor.png)
 
+## Apps for phones, tablets and computers
+
+Students click **Download app** on the platform and get the right option for their device. Every version uses
+the same backend, so one account works everywhere:
+
+| | |
+|---|---|
+| **Android app** | Kotlin app (`apps/android`, about 0.8 MB APK): background notifications, file downloads, asks before updating |
+| **Windows app** | Electron app (`apps/desktop`), one-click installer with desktop shortcut, uninstaller, verified auto-updates |
+| **Install from browser** | Installable web app (PWA) on Android, iPhone/iPad, Chromebook, Mac, Windows; offline page; "Update now" |
+| **Any browser** | Nothing to install |
+
+Admins publish new app versions in **Admin → Apps** (validated uploads, publish/withdraw, release notes,
+student notifications, download statistics). Guide: **[docs/APPS.md](docs/APPS.md)**.
+
 ## Quick start (Windows)
 
 1. Install Python 3.12 from python.org and tick **"Add python.exe to PATH"**.
@@ -80,7 +95,9 @@ Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 │   ├── doctor.py                  # Student System Doctor
 │   ├── launcher.py  cli.py        # start/stop/status; init, create-admin, backup
 │   └── static/                    # responsive web app (HTML/CSS/JS, no build step)
-├── tests/                         # 70 tests (ML, platform, security, privacy, doctor)
+├── apps/android/                  # Android app (Kotlin, Gradle)
+├── apps/desktop/                  # Windows app (Electron, NSIS installer)
+├── tests/                         # 79 tests (ML, platform, security, privacy, apps, doctor)
 └── docs/                          # installation, deployment, architecture, reports
 ```
 
@@ -90,6 +107,7 @@ Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 |---|---|
 | [INSTALLATION.md](docs/INSTALLATION.md) | Install and run locally, scripts, troubleshooting |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Cloud hosting, environment variables, email, domain, HTTPS, backups |
+| [APPS.md](docs/APPS.md) | Android, Windows and browser-installed apps: installing, publishing releases, building, signing |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it fits together, data model, security measures |
 | [DIAGNOSTIC_REPORT.md](docs/DIAGNOSTIC_REPORT.md) | Inspection of the original project and what was fixed |
 | [TESTING_REPORT.md](docs/TESTING_REPORT.md) | What was tested, results, and remaining issues |

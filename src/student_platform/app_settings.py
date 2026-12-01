@@ -10,6 +10,12 @@ DEFAULTS: dict[str, object] = {
     "registration_open": True,
     "announcement": "",
     "allow_account_deletion": True,
+    # App downloads: which platforms are offered on the download page
+    "apps_android_enabled": True,
+    "apps_windows_enabled": True,
+    "apps_macos_enabled": True,
+    "apps_pwa_enabled": True,
+    "support_email": "",
 }
 
 

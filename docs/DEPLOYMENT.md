@@ -68,6 +68,7 @@ Production uses secure cookies, so **the site only works over HTTPS**.
 | `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | first deploy | Creates the first admin once; remove the password afterwards |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | for password reset | e.g. `smtp.gmail.com`, `587` |
 | `SESSION_HOURS` | no | Login duration, default 12 |
+| `RELEASES_DIR` | no | Where uploaded app installers are stored (default `instance/releases`). Use a persistent disk, or publish releases as links to GitHub Releases. |
 | `WEB_CONCURRENCY` | no | Server processes, default 1 (see the rate-limit note in ARCHITECTURE.md) |
 
 Never commit these values. Set them in the host's environment or secrets settings.
@@ -108,6 +109,12 @@ SendGrid, Amazon SES and similar), which all provide SMTP settings.
 
 For a test ("staging") site, create a second Render service from the `dev` branch with its own database.
 
+## Apps
+
+The Android and Windows apps, and the installable web app, all connect to this deployment. Once the site runs on
+HTTPS, build the apps with your address built in (`STUDENT_PLATFORM_URL` for Android, `app-config.json` for
+Windows) or let students type it on first start, then publish them in **Admin → Apps**. See [APPS.md](APPS.md).
+
 ## After deploying: checklist
 
 - [ ] The site opens over `https://`, and you can register a test student and make a prediction
@@ -115,3 +122,4 @@ For a test ("staging") site, create a second Render service from the `dev` branc
 - [ ] Admin → System → Run check shows no ERROR
 - [ ] "Forgot password" email arrives (if SMTP is configured)
 - [ ] Database backups are enabled on your plan
+- [ ] Apps published in Admin → Apps, and the download page shows them (or links to GitHub Releases if your disk isn't persistent)

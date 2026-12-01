@@ -1,12 +1,13 @@
 // Student Platform single-page app (no build step, no third-party code).
 // All DOM is created with h() - user data is always inserted as text, never as HTML.
+import * as pwa from "./pwa.js";  // first: it also adds compatibility helpers for older browsers
 import { hbar, line, vbar } from "./charts.js";
 
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
 const banner = document.getElementById("banner");
 const menuToggle = document.getElementById("menu-toggle");
-const state = { user: null, config: null, schema: null };
+const state = { user: null, config: null, schema: null, unread: 0, lastNotifiedId: 0, polling: false };
 
 // ---------------------------------------------------------------------------------------------
 // helpers
@@ -157,22 +158,63 @@ function confirmDialog(title, message, confirmText = "Confirm", danger = false, 
 // ---------------------------------------------------------------------------------------------
 // navigation
 // ---------------------------------------------------------------------------------------------
+const BELL_SVG = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6V11a7 7 0 0 0-5-6.7V3.5a2 2 0 0 0-4 0v.8A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" fill="currentColor"/></svg>';
+
+function updateBell() {
+  const count = document.getElementById("bell-count");
+  const bell = document.getElementById("bell");
+  if (!count || !bell) return;
+  count.hidden = !state.unread;
+  count.textContent = state.unread > 9 ? "9+" : String(state.unread);
+  bell.setAttribute("aria-label", state.unread ? `Notifications, ${state.unread} unread` : "Notifications");
+}
+
+async function pollNotifications(initial = false) {
+  if (!state.user) return;
+  try {
+    const r = await api("GET", "/api/notifications/unread-count");
+    state.unread = r.unread;
+    updateBell();
+    const latest = r.latest;
+    // System notification only for messages that arrive while the site is open (the Android app does its own).
+    if (!initial && latest && latest.id > state.lastNotifiedId && pwa.nativeApp()?.platform !== "android") {
+      pwa.systemNotify(latest.title, latest.body, latest.link || "#/notifications");
+    }
+    if (latest) state.lastNotifiedId = Math.max(state.lastNotifiedId, latest.id);
+  } catch { /* offline or logged out; try again later */ }
+}
+
+function startPolling() {
+  if (state.polling) return;
+  state.polling = true;
+  pollNotifications(true);
+  setInterval(() => { if (document.visibilityState === "visible") pollNotifications(); }, 60000);
+}
+
 function renderNav(route) {
   const links = [];
-  const link = (href, text) => h("a", { href, "aria-current": route === href.slice(1) ? "page" : false }, text);
+  const link = (href, text, cls) => h("a", { href, class: cls, "aria-current": route === href.slice(1) ? "page" : false }, text);
+  // Inside the Android/Windows app the "Download app" link would point at itself, so it's hidden there.
+  const download = pwa.nativeApp() ? null : link("#/download", "Download app", "nav-download");
   if (state.user) {
     links.push(link("#/dashboard", "Dashboard"), link("#/predict", "New prediction"), link("#/history", "My history"),
       link("#/insights", "How it works"));
     if (state.user.role === "admin") {
       links.push(h("span", { class: "nav-sep", "aria-hidden": "true" }), link("#/admin", "Admin"),
-        link("#/admin/students", "Students"), link("#/admin/system", "System"));
+        link("#/admin/students", "Students"), link("#/admin/system", "System"), link("#/admin/apps", "Apps"));
     }
-    links.push(h("span", { class: "nav-sep", "aria-hidden": "true" }), link("#/profile", state.user.full_name.split(" ")[0]),
+    const icon = h("span", { "aria-hidden": "true" });
+    icon.innerHTML = BELL_SVG;  // fixed markup, no user data
+    const bell = h("a", { href: "#/notifications", class: "bell", id: "bell", "aria-label": "Notifications",
+      "aria-current": route === "/notifications" ? "page" : false }, icon, h("span", { class: "count", id: "bell-count", hidden: true }));
+    links.push(h("span", { class: "nav-sep", "aria-hidden": "true" }), download, bell,
+      link("#/profile", state.user.full_name.split(" ")[0]),
       h("button", { class: "linklike", type: "button", onclick: logout }, "Log out"));
   } else {
-    links.push(link("#/login", "Log in"), link("#/register", "Create account"));
+    links.push(download, link("#/login", "Log in"), link("#/register", "Create account"));
   }
-  nav.replaceChildren(...links);
+  nav.replaceChildren(...links.filter(Boolean));
+  updateBell();
   menuToggle.hidden = false;
   nav.classList.remove("open");
   menuToggle.setAttribute("aria-expanded", "false");
@@ -216,7 +258,9 @@ function viewLogin() {
   }, "Logging in…");
   return authCard("Log in", "Track your progress and see what helps you most.", form,
     h("div", { class: "auth-links" }, h("a", { href: "#/forgot" }, "Forgot password?"),
-      h("a", { href: "#/register" }, "Create an account")));
+      h("a", { href: "#/register" }, "Create an account")),
+    pwa.nativeApp() ? null : h("p", { class: "muted small section-gap" }, "Prefer an app? ",
+      h("a", { href: "#/download" }, "Download the Student Platform app")));
 }
 
 function viewRegister() {
@@ -616,7 +660,10 @@ async function viewAdminStudents(params) {
 
 function doctorReportView(report) {
   const groups = {};
-  for (const r of report.results) (groups[r.category] ||= []).push(r);
+  for (const r of report.results) {
+    if (!groups[r.category]) groups[r.category] = [];
+    groups[r.category].push(r);
+  }
   const s = report.summary;
   return h("div", { class: "stack" },
     h("div", { class: "actions" }, h("strong", {}, "Overall:"), statusBadge(report.overall),
@@ -744,15 +791,349 @@ async function viewAdminSettings() {
     if (!fileInput.files.length) throw new Error("Choose a CSV file first.");
     const res = await api("POST", "/api/admin/batch-predict", fd, { raw: true, form: true });
     const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
+    const save = h("button", { class: "btn btn-secondary btn-sm", type: "button" }, "Save predictions.csv");
+    save.addEventListener("click", async () => { await pwa.saveBlob(blob, "predictions.csv"); toast("Saved predictions.csv"); });
     result.replaceChildren(h("div", { class: "form-ok section-gap", role: "status" },
       `Scored ${res.headers.get("X-Rows")} students · average predicted score ${res.headers.get("X-Average-Score")} · ${res.headers.get("X-Flagged-At-Risk")} flagged at risk. `,
-      h("a", { href: url, download: "predictions.csv" }, "Download predictions.csv")));
+      save));
   }, "Scoring…");
   return h("div", {}, page("Settings", "Platform-wide options."),
     h("div", { class: "grid grid-2" },
       h("div", { class: "card" }, h("h2", {}, "Platform"), form),
       h("div", { class: "card" }, h("h2", {}, "Batch prediction"), h("p", { class: "muted small" }, "Score a whole class at once. Results are not stored."), batch)));
+}
+
+// ---------------------------------------------------------------------------------------------
+// download page (public), notifications, admin app management
+// ---------------------------------------------------------------------------------------------
+const ICONS = {
+  android: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22A11.4 11.4 0 0 0 12 8.13a11.4 11.4 0 0 0-4.92 1.01L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>',
+  windows: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.1 10.4 4v7.1H3V5.1Zm0 13.8L10.4 20v-7.1H3v6Zm8.4 1.2L21 21.5v-8.6h-9.6v7.2ZM11.4 3.9 21 2.5v8.6h-9.6V3.9Z"/></svg>',
+  macos: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9a4.8 4.8 0 0 0-3.8-2c-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9a5 5 0 0 0-4.2 2.6c-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8 2.2-1.3 3.1-2.5a10 10 0 0 0 1.4-2.9 4.4 4.4 0 0 1-2.6-4.1ZM13.9 5.1A4.4 4.4 0 0 0 15 1.9a4.5 4.5 0 0 0-2.9 1.5 4.2 4.2 0 0 0-1 3.1 3.7 3.7 0 0 0 2.8-1.4Z"/></svg>',
+  pwa: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M17 1H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2Zm0 18H7V5h10v14Zm-5-2 4-4h-3V7h-2v6H8l4 4Z"/></svg>',
+  browser: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8ZM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.4 1.1-2.8 1.9-4ZM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3Zm.8 2h3a15.7 15.7 0 0 0 1.3 3.6A8 8 0 0 1 5.1 16ZM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.4 6.7 8 8Zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.4-1.1 2.8-1.9 4Zm2.3-6H9.7a14.6 14.6 0 0 1 0-4h4.6a14.6 14.6 0 0 1 0 4Zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6ZM16.3 14a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4Z"/></svg>',
+};
+const iconEl = (name) => { const s = h("span", { class: "pi", "aria-hidden": "true" }); s.innerHTML = ICONS[name]; return s; };  // fixed markup
+const fmtSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b ? `${Math.max(1, Math.round(b / 1024))} KB` : "size not given");
+
+function releaseMeta(r) {
+  return h("div", { class: "meta" }, h("span", {}, `Version ${r.version}`), h("span", {}, fmtSize(r.size_bytes)),
+    r.published_at ? h("span", {}, `Released ${new Date(r.published_at).toLocaleDateString()}`) : null);
+}
+
+function checksum(r) {
+  return r.sha256 ? h("details", {}, h("summary", { class: "small muted" }, "Check the file (SHA-256)"),
+    h("p", { class: "hash" }, r.sha256)) : null;
+}
+
+const STEPS = {
+  android: ["Tap the download button and open the file when it finishes.",
+    "If Android asks, allow your browser to “Install unknown apps” (Settings opens for you), then go back.",
+    "Tap Install, then Open.", "Log in with your Student Platform account (or create one)."],
+  windows: ["Click the download button and run the downloaded file.",
+    "If Windows SmartScreen shows “Windows protected your PC”, click More info → Run anyway.",
+    "The app installs in a few seconds and adds a desktop shortcut. No administrator rights needed.",
+    "Log in with your Student Platform account (or create one)."],
+  macos: ["Download and open the file.", "Drag Student Platform into Applications.",
+    "The first time, right-click the app and choose Open.", "Log in with your Student Platform account."],
+};
+const REQUIREMENTS = { android: "Android 8.0 or newer", windows: "Windows 10 or 11, 64-bit", macos: "macOS 12 or newer" };
+
+function nativeCard(platform, release, primary) {
+  const btn = h("a", { class: "btn btn-download", href: release.download_url, download: "" },
+    `Download for ${{ android: "Android", windows: "Windows", macos: "Mac" }[platform]} (${fmtSize(release.size_bytes)})`);
+  return h("section", { class: `card dl-card${primary ? " dl-primary" : ""}`, "aria-label": `${platform} app` },
+    primary ? h("span", { class: "tag" }, `Recommended for your ${pwa.detectDevice().label}`) : null,
+    h("div", { class: "head" }, iconEl(platform), h("div", {}, h("h2", {},
+      { android: "Android app", windows: "Windows app", macos: "Mac app" }[platform]), releaseMeta(release))),
+    release.notes ? h("p", { class: "small" }, release.notes) : null,
+    h("ol", {}, STEPS[platform].map((t) => h("li", {}, t))),
+    h("p", { class: "small muted" }, `Requires ${release.min_os || REQUIREMENTS[platform]}.`),
+    h("div", { class: "actions" }, btn), checksum(release));
+}
+
+function pwaCard(primary) {
+  const dev = pwa.detectDevice();
+  const box = h("div", { class: "actions" });
+  const steps = h("ol", {});
+  const setSteps = (items) => steps.replaceChildren(...items.map((t) => h("li", {}, t)));
+  if (pwa.isStandalone()) {
+    box.append(badge("good", "Installed - you're using the app now"));
+  } else if (pwa.canPromptInstall()) {
+    const b = h("button", { class: "btn btn-primary", type: "button" }, "Install app");
+    b.addEventListener("click", async () => {
+      const outcome = await pwa.promptInstall();
+      if (outcome === "accepted") toast("Installing… Look for Student Platform on your home screen or desktop.");
+      render();
+    });
+    box.append(b);
+    setSteps(["Click Install app and confirm.", "Open Student Platform from your home screen, Start menu or Dock.",
+      "Log in with your account."]);
+  }
+  if (!pwa.isStandalone() && !pwa.canPromptInstall()) {
+    if (dev.os === "iphone" || dev.os === "ipad") {
+      setSteps(dev.browser === "Safari" ? ["Tap the Share button (square with an arrow) in Safari.",
+        "Scroll down and tap “Add to Home Screen”, then Add.", "Open Student Platform from your home screen and log in."]
+        : ["Open this page in Safari (installing works from Safari on iPhone and iPad).", "Tap Share → “Add to Home Screen”.",
+          "Open Student Platform from your home screen and log in."]);
+    } else if (dev.os === "android") {
+      setSteps([`Open the menu (⋮) in ${dev.browser}.`, "Tap “Install app” or “Add to Home screen”.", "Open it from your home screen and log in."]);
+    } else if (dev.browser === "Firefox") {
+      setSteps(["Firefox on computers can't install web apps. Open this page in Chrome or Edge to install it,",
+        "or simply bookmark this page and keep using it in Firefox."]);
+    } else if (dev.browser === "Safari" && dev.os === "macos") {
+      setSteps(["In Safari, choose File → Add to Dock (macOS Sonoma or newer).", "Open Student Platform from the Dock and log in."]);
+    } else {
+      setSteps([`In ${dev.browser}, open the menu and choose “Install Student Platform” (or the install icon in the address bar).`,
+        "Open it from your Start menu, desktop or app launcher and log in."]);
+    }
+  }
+  return h("section", { class: `card dl-card${primary ? " dl-primary" : ""}`, "aria-label": "Install web app" },
+    primary ? h("span", { class: "tag" }, `Recommended for your ${dev.label}`) : null,
+    h("div", { class: "head" }, iconEl("pwa"), h("div", {}, h("h2", {}, "Install from your browser"),
+      h("div", { class: "meta" }, h("span", {}, "No app store needed"), h("span", {}, "Always up to date")))),
+    h("p", { class: "small" }, "Adds Student Platform to your home screen or desktop and opens it in its own window, like any other app."),
+    steps, h("p", { class: "small muted" }, "Works in Chrome, Edge and Samsung Internet; Safari on iPhone, iPad and Mac."), box);
+}
+
+function browserCard() {
+  const addr = location.origin;
+  const copy = h("button", { class: "btn btn-secondary btn-sm", type: "button" }, "Copy address");
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(addr); toast("Address copied."); } catch { toast("Select the address and copy it.", true); }
+  });
+  return h("section", { class: "card dl-card", "aria-label": "Use in a browser" },
+    h("div", { class: "head" }, iconEl("browser"), h("div", {}, h("h2", {}, "Use it in any browser"),
+      h("div", { class: "meta" }, h("span", {}, "Nothing to install")))),
+    h("p", { class: "small" }, "Open the platform on any phone, tablet or computer and log in. Your account and data are the same everywhere."),
+    h("div", { class: "copy-row" }, h("code", {}, addr), copy));
+}
+
+const shots = (cls) => h("div", { class: cls },
+  h("img", { class: "phone", src: "/static/img/screen-mobile.jpg", alt: "Student dashboard on a phone", width: 540, height: 919, loading: "lazy" }),
+  h("img", { class: "desk", src: "/static/img/screen-desktop.jpg", alt: "Student dashboard on a computer", width: 1280, height: 860, loading: "lazy" }));
+
+async function viewDownload() {
+  const info = await api("GET", "/api/apps");
+  const dev = pwa.detectDevice();
+  const native = pwa.nativeApp();
+  const P = info.platforms;
+  // Only installers that run on this device are offered directly; the rest sit in a collapsed
+  // "another device" section (e.g. a teacher on a laptop fetching the Android app for a phone).
+  const nativeFor = { android: "android", windows: "windows", macos: "macos" }[dev.os];
+  const options = [];  // [key, element]
+  if (nativeFor && P[nativeFor].available) options.push([nativeFor, nativeCard(nativeFor, P[nativeFor].latest, true)]);
+  else if (info.pwa_enabled) options.push(["pwa", pwaCard(true)]);
+  if (info.pwa_enabled && !options.some(([k]) => k === "pwa")) options.push(["pwa", pwaCard(false)]);
+  options.push(["browser", browserCard()]);
+  const [primary, ...others] = options;
+  const elsewhere = ["android", "windows", "macos"].filter((k) => k !== nativeFor && P[k].available)
+    .map((k) => nativeCard(k, P[k].latest, false));
+
+  const support = info.support_email
+    ? h("p", {}, "Need help? Email ", h("code", {}, info.support_email), " (or ask your teacher).")
+    : h("p", {}, "Need help? Ask your teacher or your school's Student Platform administrator.");
+  const reqRows = [
+    ...["android", "windows", "macos"].filter((k) => P[k].available).map((k) => [P[k].label + " app", P[k].latest.min_os || REQUIREMENTS[k]]),
+    ...(info.pwa_enabled ? [["Browser install", "Chrome, Edge or Samsung Internet; Safari on iPhone/iPad (iOS 16.4+) and Mac (macOS 14+)"]] : []),
+    ["Browser", "Any up-to-date browser"], ["Internet", "Needed to log in and save predictions"]];
+
+  const faq = [
+    ["Do I need a new account for the app?", "No. The apps and the website use the same account, so your predictions and history appear everywhere."],
+    ["Is the download safe?", "Only download the app from this page. Each file's SHA-256 fingerprint is shown under its button, so your school can check it hasn't been changed."],
+    ["Android says the app is blocked or from an unknown source", "Apps installed outside Google Play need your permission once: allow “Install unknown apps” for your browser when Android asks."],
+    ["Windows shows “Windows protected your PC”", "SmartScreen warns about new apps that aren't widely downloaded yet. Click More info → Run anyway if you downloaded it from this page."],
+    ["How do updates work?", "The apps check for a new version when they start and ask before installing. The browser version always shows the latest site and offers “Update now” when it changes."],
+    ["Does it work offline?", "It needs internet to log in and save predictions. Without a connection it shows an offline page; no private data is stored on your device for offline use."],
+    ["How do I uninstall it?", "Android: press and hold the icon → Uninstall. Windows: Settings → Apps → Student Platform → Uninstall. Browser app: open it, then use the menu → Uninstall."],
+  ];
+
+  if (pwa.canPromptInstall() === false) {
+    const off = pwa.onInstallChange(() => { off(); if (currentRoute().path === "/download") render(); });
+  }
+
+  return h("div", {},
+    h("div", { class: "dl-hero" },
+      h("div", { class: "stack" },
+        h("h1", { tabindex: "-1" }, native ? "You're using the Student Platform app" : "Get the Student Platform app"),
+        h("p", { class: "muted" }, "Predict your score, track your progress and get updates on your phone, tablet or computer. One account works everywhere."),
+        h("p", { class: "small" }, `Detected: ${dev.label} · ${dev.browser}`,
+          native ? ` · app version ${native.version}` : "")),
+      shots("dl-shots dl-shots-wide")),
+    primary[1],
+    shots("dl-shots dl-shots-narrow section-gap"),  // on phones the previews come after the install option
+    others.length ? h("h2", { class: "section-gap" }, "Other ways to get it") : null,
+    others.length ? h("div", { class: "dl-options section-gap" }, others.map(([, el]) => el)) : null,
+    elsewhere.length ? h("details", { class: "other-devices" }, h("summary", {}, "Get the app for another device"),
+      h("div", { class: "dl-options section-gap" }, elsewhere)) : null,
+    h("div", { class: "grid grid-2 section-gap" },
+      h("section", { class: "card" }, h("h2", {}, "System requirements"),
+        h("div", { class: "table-wrap section-gap" }, h("table", {}, h("tbody", {},
+          reqRows.map(([a, b]) => h("tr", {}, h("th", { scope: "row" }, a), h("td", {}, b))))))),
+      h("section", { class: "card" }, h("h2", {}, "Questions"), faq.map(([q, a]) => h("details", { class: "faq" }, h("summary", {}, q), h("p", {}, a))),
+        h("div", { class: "section-gap" }, h("h3", {}, "Support"), support))));
+}
+
+async function viewNotifications() {
+  const data = await api("GET", "/api/notifications");
+  api("POST", "/api/notifications/read-all").then(() => { state.unread = 0; updateBell(); }).catch(() => {});
+  const perm = pwa.notificationPermission();
+  let permBox;
+  if (perm === "granted") permBox = h("p", { class: "small" }, badge("good", "Notifications are on for this device"));
+  else if (perm === "denied") permBox = h("p", { class: "small muted" }, "Notifications are blocked for this site. Turn them on in your browser or phone settings.");
+  else if (perm === "unsupported") permBox = h("p", { class: "small muted" }, "This browser can't show notifications. New messages still appear here.");
+  else {
+    const b = h("button", { class: "btn btn-secondary btn-sm", type: "button" }, "Turn on notifications");
+    b.addEventListener("click", async () => { await pwa.requestNotificationPermission(); setTimeout(render, 800); });
+    permBox = h("div", { class: "actions" }, b, h("span", { class: "small muted" }, "Get a message when there's a new app version or an announcement."));
+  }
+  return h("div", {}, page("Notifications", "Announcements and app updates."), h("div", { class: "card" }, permBox),
+    h("div", { class: "card section-gap" }, data.items.length ? data.items.map((n) => h("div", { class: `notice${n.unread ? " unread" : ""}` },
+      h("span", { class: "title" }, n.title), n.body ? h("span", { class: "small" }, n.body) : null,
+      h("span", { class: "small muted" }, fmtDate(n.created_at), n.link ? " · " : "", n.link ? h("a", { href: n.link }, "Open") : null)))
+      : h("p", { class: "empty" }, "No notifications yet.")));
+}
+
+function uploadWithProgress(fd, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/admin/apps/releases");
+    xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+    xhr.upload.addEventListener("progress", (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); });
+    xhr.addEventListener("load", () => {
+      let data = null;
+      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error((data && data.detail) || `Upload failed (${xhr.status}).`));
+    });
+    xhr.addEventListener("error", () => reject(new Error("Upload interrupted. Check the connection and try again.")));
+    xhr.send(fd);
+  });
+}
+
+async function viewAdminApps() {
+  const [rel, stats, settings] = await Promise.all([api("GET", "/api/admin/apps/releases"), api("GET", "/api/admin/apps/stats"),
+    api("GET", "/api/admin/settings")]);
+  const chart = h("div", { class: "chart-box" });
+  const statusBadgeRel = (s) => badge({ published: "good", draft: "neutral", withdrawn: "warn" }[s], s[0].toUpperCase() + s.slice(1));
+
+  // availability
+  const avail = h("form", { novalidate: true },
+    ...[["apps_android_enabled", "Offer the Android app"], ["apps_windows_enabled", "Offer the Windows app"],
+      ["apps_macos_enabled", "Offer the Mac app"], ["apps_pwa_enabled", "Offer “Install from your browser”"]].map(([k, t]) =>
+      h("label", { class: "checkbox" }, h("input", { type: "checkbox", name: k, checked: settings[k] }), t)),
+    field("Support email shown on the download page", h("input", { type: "email", name: "support_email", value: settings.support_email || "" }),
+      { hint: "Optional. Leave empty to tell students to ask their teacher." }),
+    h("button", { class: "btn btn-primary", type: "submit" }, "Save availability"));
+  onSubmit(avail, async (fd) => {
+    await api("PUT", "/api/admin/settings", {
+      apps_android_enabled: fd.has("apps_android_enabled"), apps_windows_enabled: fd.has("apps_windows_enabled"),
+      apps_macos_enabled: fd.has("apps_macos_enabled"), apps_pwa_enabled: fd.has("apps_pwa_enabled"),
+      support_email: String(fd.get("support_email") || "").trim() });
+    toast("Download page updated.");
+  }, "Saving…");
+
+  // new release
+  const fileInput = h("input", { type: "file", name: "file", accept: ".apk" });
+  const platformSel = h("select", { name: "platform" }, [["android", "Android (.apk)"], ["windows", "Windows (.exe installer)"],
+    ["macos", "Mac (.dmg or zipped .app)"]].map(([v, t]) => h("option", { value: v }, t)));
+  platformSel.addEventListener("change", () => { fileInput.accept = { android: ".apk", windows: ".exe", macos: ".dmg,.zip" }[platformSel.value]; });
+  const srcFile = h("input", { type: "radio", name: "source", value: "file", checked: true });
+  const srcUrl = h("input", { type: "radio", name: "source", value: "url" });
+  const fileBox = field("Installer file", fileInput, { hint: `Checked automatically: it must really be an app for the chosen platform. Max ${rel.max_upload_mb} MB.` });
+  const urlBox = h("div", { hidden: true },
+    field("Download link (https://)", h("input", { type: "text", name: "external_url", placeholder: "https://github.com/…/releases/download/…" }),
+      { hint: "For files hosted elsewhere, e.g. GitHub Releases. Students are sent to this link." }),
+    h("div", { class: "grid grid-2" }, field("File size in bytes (optional)", h("input", { type: "number", name: "size_bytes", min: 0 })),
+      field("SHA-256 (optional)", h("input", { type: "text", name: "sha256", maxlength: 64 }))));
+  const toggleSrc = () => { fileBox.hidden = srcUrl.checked; urlBox.hidden = !srcUrl.checked; };
+  srcFile.addEventListener("change", toggleSrc);
+  srcUrl.addEventListener("change", toggleSrc);
+  const progress = h("progress", { max: 1, value: 0, hidden: true, class: "upload-progress" });
+  const relForm = h("form", { novalidate: true },
+    h("div", { class: "grid grid-2" }, field("Platform", platformSel),
+      field("Version", h("input", { type: "text", name: "version", placeholder: "1.0.0", required: true }), { hint: "Three numbers, higher than the last one." })),
+    h("fieldset", {}, h("legend", {}, "Installer"), h("div", { class: "seg" },
+      h("label", {}, srcFile, "Upload a file"), h("label", {}, srcUrl, "Link to a file"))),
+    fileBox, urlBox,
+    field("What's new", h("textarea", { name: "notes", rows: 3, maxlength: 2000 }), { hint: "Shown on the download page and in the update notification." }),
+    field("Minimum system (optional)", h("input", { type: "text", name: "min_os", maxlength: 60, placeholder: "e.g. Android 8.0 or newer" })),
+    progress, h("button", { class: "btn btn-primary", type: "submit" }, "Add release as draft"));
+  onSubmit(relForm, async (fd) => {
+    const source = fd.get("source");
+    fd.delete("source");
+    if (source === "url") fd.delete("file");
+    else {
+      if (!fileInput.files.length) throw new Error("Choose the installer file.");
+      fd.delete("external_url"); fd.delete("size_bytes"); fd.delete("sha256");
+    }
+    if (!fd.get("size_bytes")) fd.delete("size_bytes");
+    progress.hidden = false;
+    try { await uploadWithProgress(fd, (v) => { progress.value = v; }); } finally { progress.hidden = true; }
+    toast("Release added as a draft. Publish it to offer it to students.");
+    render();
+  }, "Uploading…");
+
+  // releases table
+  const rows = rel.items.map((r) => {
+    const acts = h("div", { class: "actions" });
+    const act = (label, cls, fn) => { const b = h("button", { class: `btn btn-sm ${cls}`, type: "button" }, label); b.addEventListener("click", fn); return b; };
+    if (r.status !== "published") {
+      acts.append(act("Publish", "btn-primary", async () => {
+        const notify = h("input", { type: "checkbox", checked: true, id: "notify-students" });
+        const ok = await confirmDialog(`Publish ${r.platform} ${r.version}?`,
+          "Students will see it on the download page, and installed apps will offer the update.", "Publish", false,
+          h("label", { class: "checkbox" }, notify, "Notify all students"));
+        if (!ok) return;
+        try { await api("POST", `/api/admin/apps/releases/${r.id}/publish?notify=${notify.checked}`); toast("Published."); render(); }
+        catch (e) { toast(e.message, true); }
+      }));
+    }
+    if (r.status === "published") {
+      acts.append(act("Withdraw", "btn-secondary", async () => {
+        if (!(await confirmDialog("Withdraw this release?", "It disappears from the download page and update checks. Installed apps keep working.", "Withdraw", true))) return;
+        try { await api("POST", `/api/admin/apps/releases/${r.id}/withdraw`); toast("Withdrawn."); render(); } catch (e) { toast(e.message, true); }
+      }));
+    } else {
+      acts.append(act("Delete", "btn-ghost", async () => {
+        if (!(await confirmDialog("Delete this release?", "The record and its uploaded file are removed for good.", "Delete", true))) return;
+        try { await api("DELETE", `/api/admin/apps/releases/${r.id}`); toast("Deleted."); render(); } catch (e) { toast(e.message, true); }
+      }));
+    }
+    return h("tr", {}, h("td", {}, iconEl(r.platform), " ", r.platform), h("td", {}, r.version), h("td", {}, statusBadgeRel(r.status)),
+      h("td", { class: "num" }, fmtSize(r.size_bytes)), h("td", { class: "num" }, r.download_count),
+      h("td", {}, r.storage === "url" ? "Link" : "Uploaded"), h("td", {}, r.published_at ? fmtDate(r.published_at) : "—"), h("td", {}, acts));
+  });
+
+  // announcement
+  const notifyForm = h("form", { novalidate: true },
+    field("Title", h("input", { type: "text", name: "title", maxlength: 120, required: true })),
+    field("Message", h("textarea", { name: "body", rows: 2, maxlength: 500 })),
+    h("button", { class: "btn btn-primary", type: "submit" }, "Send to all students"));
+  onSubmit(notifyForm, async (fd) => {
+    await api("POST", "/api/admin/notifications", { title: String(fd.get("title") || "").trim(), body: String(fd.get("body") || "").trim() });
+    notifyForm.reset();
+    toast("Notification sent.");
+  }, "Sending…");
+
+  const root = h("div", {}, page("App management", "Releases for the Android, Windows and Mac apps, availability and downloads.",
+      h("a", { class: "btn btn-secondary", href: "#/download" }, "View download page")),
+    h("div", { class: "grid grid-4" }, stat("Downloads", stats.total, "all platforms"), stat("Android", stats.by_platform.android),
+      stat("Windows", stats.by_platform.windows), stat("Mac", stats.by_platform.macos)),
+    h("div", { class: "card section-gap" }, h("h2", {}, "Releases"),
+      rel.items.length ? h("div", { class: "table-wrap section-gap" }, h("table", {},
+        h("thead", {}, h("tr", {}, ["Platform", "Version", "Status", "Size", "Downloads", "File", "Published", ""].map((t, i) =>
+          h("th", { scope: "col", class: [3, 4].includes(i) ? "num" : "" }, t)))), h("tbody", {}, rows)))
+        : h("p", { class: "muted" }, "No releases yet. Add the first one below.")),
+    h("div", { class: "grid grid-2 section-gap" },
+      h("section", { class: "card" }, h("h2", {}, "Add a release"), relForm),
+      h("div", { class: "stack" },
+        h("section", { class: "card" }, h("h2", {}, "Availability"), avail),
+        h("section", { class: "card" }, h("h2", {}, "Notify students"), notifyForm))),
+    h("section", { class: "card section-gap" }, h("h2", {}, "Downloads, last 30 days"), chart));
+  requestAnimationFrame(() => vbar(chart, stats.by_day.map((d) => ({ label: fmtDay(d.date + "T12:00:00Z"), value: d.count })),
+    { label: "Downloads per day", showValues: false, everyNthLabel: 7 }));
+  return root;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -773,6 +1154,9 @@ const ROUTES = {
   "/admin/system": { view: viewAdminSystem, admin: true, title: "System" },
   "/admin/logs": { view: viewAdminLogs, admin: true, title: "Logs" },
   "/admin/settings": { view: viewAdminSettings, admin: true, title: "Settings" },
+  "/admin/apps": { view: viewAdminApps, admin: true, title: "App management" },
+  "/download": { view: viewDownload, public: true, title: "Download the app" },
+  "/notifications": { view: viewNotifications, auth: true, title: "Notifications" },
 };
 
 function currentRoute() {
@@ -797,6 +1181,7 @@ async function render() {
   if ((route.auth || route.admin) && !state.user) { go("#/login"); return; }
   if (route.admin && state.user.role !== "admin") { go("#/dashboard"); return; }
   if (route.guest && state.user) { go(home); return; }
+  if (state.user) startPolling();
   renderNav(path);
   document.title = `${route.title} · Student Platform`;
   app.replaceChildren(h("p", { class: "loading", role: "status" }, "Loading…"));
@@ -821,6 +1206,8 @@ async function boot() {
   try { state.user = await api("GET", "/api/auth/me"); } catch { state.user = null; }
   window.addEventListener("hashchange", render);
   render();
+  pwa.watchConnection();
+  pwa.registerServiceWorker();
 }
 
 boot();

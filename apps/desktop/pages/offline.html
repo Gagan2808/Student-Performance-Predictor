@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline · Student Platform</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <img src="../build/icon.png" alt="">
+    <h1 id="title">Can't reach the platform</h1>
+    <p id="body">Check your internet connection. If it works, the server may be down for a moment.</p>
+    <p class="hint" id="server"></p>
+    <button id="retry" type="button">Try again</button>
+    <button id="change" class="link" type="button">Change server address</button>
+  </main>
+  <script src="offline.js"></script>
+</body>
+</html>

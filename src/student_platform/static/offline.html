@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline · Student Platform</title>
+  <meta name="theme-color" content="#1f6fd0">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <main class="offline-page">
+    <img src="/static/icons/icon-192.png" width="72" height="72" alt="">
+    <h1>You're offline</h1>
+    <p class="muted">The Student Platform needs an internet connection to show your predictions and history.
+      Your saved data is safe on the server.</p>
+    <p id="offline-state" class="badge badge-warn" role="status">No connection</p>
+    <a class="btn btn-primary" href="/">Try again</a>
+  </main>
+  <script src="/static/js/offline.js"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@ Production:    uvicorn student_platform.main:app --host 0.0.0.0 --port $PORT
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import time
@@ -16,7 +17,7 @@ from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -26,10 +27,34 @@ from . import __version__, app_settings, ml_service
 from .db import get_db, init_db
 from .logging_setup import configure_logging
 from .monitoring import metrics
-from .routers import admin, auth, student
+from .routers import admin, apps, auth, notifications, student
 from .settings import get_settings
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+# Files the service worker keeps for offline start-up. Only public static files: never API responses.
+PWA_SHELL = [
+    "css/app.css",
+    "js/app.js",
+    "js/charts.js",
+    "js/pwa.js",
+    "favicon.svg",
+    "icons/icon-192.png",
+    "icons/icon-512.png",
+    "offline.html",
+    "js/offline.js",
+]
+
+
+def static_fingerprint() -> str:
+    """Hash of the website's files; a new value makes installed copies offer an update."""
+    digest = hashlib.sha256()
+    for name in ["index.html", "manifest.webmanifest", "sw.js", *PWA_SHELL]:
+        path = STATIC_DIR / name
+        if path.exists():
+            digest.update(name.encode() + path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 log = logging.getLogger("student_platform")
 
@@ -163,6 +188,13 @@ def create_app() -> FastAPI:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
+    index_html = (
+        (STATIC_DIR / "index.html")
+        .read_text(encoding="utf-8")
+        .replace('href="/static/css/', f'href="/v/{static_fingerprint()}/static/css/')
+        .replace('src="/static/js/', f'src="/v/{static_fingerprint()}/static/js/')
+    )
+
     @app.exception_handler(RequestValidationError)
     async def validation_handler(_request: Request, exc: RequestValidationError):
         return JSONResponse({"detail": _friendly_validation(exc)}, status_code=422)
@@ -170,7 +202,7 @@ def create_app() -> FastAPI:
     @app.exception_handler(StarletteHTTPException)
     async def http_handler(request: Request, exc: StarletteHTTPException):
         if exc.status_code == 404 and not request.url.path.startswith("/api/"):
-            return FileResponse(STATIC_DIR / "index.html")  # let the single-page app show its 404
+            return HTMLResponse(index_html, headers={"Cache-Control": "no-cache"})  # the app shows its own 404
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
     @app.get("/api/health", tags=["system"])
@@ -206,12 +238,38 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(student.router)
     app.include_router(admin.router)
+    app.include_router(apps.router)
+    app.include_router(apps.admin)
+    app.include_router(notifications.router)
+
+    fingerprint = static_fingerprint()
+    sw_source = (STATIC_DIR / "sw.js").read_text(encoding="utf-8").replace("__VERSION__", fingerprint)
+
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        # Served from the site root so it controls the whole site; always revalidated so updates are noticed.
+        return Response(
+            sw_source,
+            media_type="text/javascript",
+            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+        )
+
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def manifest():
+        return FileResponse(
+            STATIC_DIR / "manifest.webmanifest",
+            media_type="application/manifest+json",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    # Versioned copy of the same files: every website update changes the address of its scripts and styles,
+    # so phones, browsers and installed apps can never keep running an old cached script.
+    app.mount(f"/v/{fingerprint}/static", StaticFiles(directory=STATIC_DIR), name="static-versioned")
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(index_html, headers={"Cache-Control": "no-cache"})
 
     return app
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Graduation cap on the 108dp adaptive-icon canvas, inside the 66dp safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="5.4" android:translateY="5.6" android:scaleX="0.55" android:scaleY="0.55">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M12 5 3 10l9 5 7.4-4V15h1.6v-5L12 5Zm-5.3 7.9V16c0 1.4 2.4 2.8 5.3 2.8s5.3-1.4 5.3-2.8v-3.1L12 15.8l-5.3-2.9Z" />
+    </group>
+</vector>

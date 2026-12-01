@@ -1,0 +1,51 @@
+{
+  "name": "student-platform-desktop",
+  "productName": "Student Platform",
+  "version": "1.0.0",
+  "description": "Student Platform desktop app for Windows",
+  "main": "main.js",
+  "author": "Student Platform",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "node build/build-win.js",
+    "dist:linux-dir": "electron-builder --linux dir"
+  },
+  "dependencies": {
+    "electron-updater": "6.3.9"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8",
+    "resedit": "1.7.2"
+  },
+  "build": {
+    "appId": "io.github.gagan2808.studentplatform",
+    "productName": "Student Platform",
+    "copyright": "Student Platform",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "pages/**", "build/icon.png", "app-config.json", "package.json"],
+    "afterPack": "./build/after-pack.js",
+    "publish": null,
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Student Platform",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "Student Platform",
+      "artifactName": "StudentPlatform-Setup-${version}.exe"
+    },
+    "linux": { "target": ["dir"], "icon": "build/icon.png", "category": "Education" }
+  }
+}

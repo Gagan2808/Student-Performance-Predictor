@@ -118,6 +118,23 @@ class SettingsUpdate(BaseModel):
     registration_open: bool | None = None
     announcement: str | None = Field(default=None, max_length=300)
     allow_account_deletion: bool | None = None
+    apps_android_enabled: bool | None = None
+    apps_windows_enabled: bool | None = None
+    apps_macos_enabled: bool | None = None
+    apps_pwa_enabled: bool | None = None
+    support_email: str | None = Field(default=None, max_length=254)
+
+    @field_validator("support_email")
+    @classmethod
+    def _e(cls, v):
+        if v is None or v.strip() == "":
+            return None if v is None else ""
+        from email_validator import EmailNotValidError, validate_email
+
+        try:
+            return validate_email(v.strip(), check_deliverability=False).normalized
+        except EmailNotValidError as exc:
+            raise ValueError(f"support email is not valid: {exc}") from exc
 
     @field_validator("announcement")
     @classmethod
