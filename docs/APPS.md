@@ -95,8 +95,11 @@ On first start the app offers:
 
 The student can switch later (*My profile → Connect to a school server*). On-phone data stays on the phone.
 
-**Download:** the latest signed APK is always at
-<https://github.com/Gagan2808/Student-Performance-Predictor/releases/latest/download/StudentPlatform.apk>
+**Download link for students:** publish the signed APK once as a GitHub Release (GitHub → *Releases* →
+*Draft a new release* → tag e.g. `android-v2.0.0` → attach the file **named `StudentPlatform.apk`** → *Publish*).
+From then on this permanent link always downloads the newest APK:
+`https://github.com/Gagan2808/Student-Performance-Predictor/releases/latest/download/StudentPlatform.apk`
+(it only works once a release with that file exists). Admin → Apps on a running platform is the other option.
 
 ## Building the Android app (`apps/android`)
 

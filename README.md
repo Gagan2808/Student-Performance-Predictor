@@ -40,7 +40,7 @@ the same backend, so one account works everywhere:
 
 | | |
 |---|---|
-| **Android app** | Kotlin app (`apps/android`, 1.6 MB APK). **Works on its own on the phone** (no server or internet), or connected to the school platform with notifications and updates. [Download the APK](https://github.com/Gagan2808/Student-Performance-Predictor/releases/latest/download/StudentPlatform.apk) |
+| **Android app** | Kotlin app (`apps/android`, 1.6 MB APK). **Works on its own on the phone** (no server or internet), or connected to the school platform with notifications and updates. APK: see [Releases](https://github.com/Gagan2808/Student-Performance-Predictor/releases) and [docs/APPS.md](docs/APPS.md) |
 | **Windows app** | Electron app (`apps/desktop`), one-click installer with desktop shortcut, uninstaller, verified auto-updates |
 | **Install from browser** | Installable web app (PWA) on Android, iPhone/iPad, Chromebook, Mac, Windows; offline page; "Update now" |
 | **Any browser** | Nothing to install |
