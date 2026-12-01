@@ -19,8 +19,8 @@
 * **One process.** The API and the website are served together, so there's one thing to host and no
   cross-origin setup. Multiple students use it at the same time; each request is independent and all
   state is in the database.
-* **The existing ML package is reused as-is.** Same feature definitions, valid ranges, models and metrics as
-  the Streamlit dashboard, which still works.
+* **One ML package (`src/student_performance`) for everything.** The website, the API, and the model exported
+  into the Android app's on-phone mode all use the same feature definitions, valid ranges, models and metrics.
 * **Environments.** `APP_ENV=development|production|test`. Local development uses SQLite and a `.env` file.
   Production uses PostgreSQL and the host's environment variables. They never share a database or secrets.
 

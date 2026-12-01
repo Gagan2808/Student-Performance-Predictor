@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
  */
 class NotificationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        if (ServerConfig.mode(applicationContext) != ServerConfig.MODE_SERVER) return Result.success()
         val origin = ServerConfig.get(applicationContext) ?: return Result.success()
         val cookies = CookieManager.getInstance().getCookie(origin) ?: return Result.success()  // not logged in
         val conn = URL("$origin/api/notifications/unread-count").openConnection() as HttpURLConnection

@@ -8,6 +8,17 @@ val appVersionCode: Int = providers.gradleProperty("appVersionCode").get().toInt
 val defaultServer: String = (System.getenv("STUDENT_PLATFORM_URL")
     ?: providers.gradleProperty("studentPlatformUrl").orNull ?: "").trim().trimEnd('/')
 
+// The website (src/student_platform/static) is packaged into the app for on-phone mode.
+// It is copied at build time, so the repository keeps a single copy of the frontend.
+val webSource = rootProject.projectDir.resolve("../../src/student_platform/static")
+val webAssets = layout.buildDirectory.dir("generated/webassets")
+val copyWebAssets by tasks.registering(Sync::class) {
+    // index.html at the root, everything else under /static/ - the same addresses the server uses.
+    from(webSource) { include("index.html") }
+    from(webSource) { into("static"); exclude("sw.js", "index.html") }   // no service worker in the app: files are local
+    into(webAssets.map { it.dir("web") })
+}
+
 android {
     namespace = "io.github.gagan2808.studentplatform"
     compileSdk = 35
@@ -51,6 +62,8 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
+    sourceSets["main"].assets.srcDir(webAssets)
+    testOptions { unitTests.isReturnDefaultValues = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -65,4 +78,9 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.core:core-splashscreen:1.0.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")   // real org.json for JVM unit tests (Android's is a stub there)
 }
+
+tasks.named("preBuild") { dependsOn(copyWebAssets) }

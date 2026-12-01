@@ -19,6 +19,17 @@ class NativeBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun appVersion(): String = BuildConfig.VERSION_NAME
 
+    /** True when the app runs on its own (on-phone mode) instead of talking to a school server. */
+    @JavascriptInterface
+    fun isLocal(): Boolean = allowed() && activity.phoneMode
+
+    /** On-phone mode: the website's API calls, answered inside the app. Returns {"status": .., "body": {..}}. */
+    @JavascriptInterface
+    fun localApi(method: String, path: String, body: String): String {
+        if (!allowed() || !activity.phoneMode) return """{"status":403,"body":{"detail":"Not available."}}"""
+        return activity.localApi.handle(method, path, body).toString()
+    }
+
     @JavascriptInterface
     fun notificationPermission(): String = when {
         !allowed() -> "denied"

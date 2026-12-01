@@ -15,6 +15,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -39,6 +40,10 @@ class MainActivity : AppCompatActivity() {
 
     @Volatile var currentPageIsTrusted = false
         private set
+    var phoneMode = false
+        private set
+    val localApi by lazy { LocalApi(applicationContext) }
+    private val assetLoader by lazy { WebAssets.loader(this) }
     var notificationPermissionDenied = false
         private set
 
@@ -55,9 +60,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        val server = ServerConfig.get(this)
-        if (server == null) { openSetup(); return }
-        origin = server
+        when (ServerConfig.mode(this)) {
+            ServerConfig.MODE_PHONE -> { phoneMode = true; origin = WebAssets.ORIGIN }
+            ServerConfig.MODE_SERVER -> origin = ServerConfig.get(this) ?: run { openSetup(); return }
+            else -> { openSetup(); return }
+        }
         setContentView(R.layout.activity_main)
         web = findViewById(R.id.web)
         errorView = findViewById(R.id.error_view)
@@ -78,6 +85,9 @@ class MainActivity : AppCompatActivity() {
         }
         web.addJavascriptInterface(NativeBridge(this), "StudentPlatformNative")
         web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                if (phoneMode) assetLoader.shouldInterceptRequest(request.url) else null
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
                 if (isTrusted(url)) return false
@@ -127,15 +137,18 @@ class MainActivity : AppCompatActivity() {
         })
 
         Notifications.ensureChannel(this)
-        if (Notifications.permitted(this)) NotificationWorker.schedule(this)
+        val start = if (phoneMode) "$origin/index.html" else "$origin/"
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
-        else web.loadUrl(origin + "/" + (intent.getStringExtra(EXTRA_OPEN) ?: ""))
-        UpdateChecker.check(this, origin)
+        else web.loadUrl(start + (intent.getStringExtra(EXTRA_OPEN) ?: ""))
+        if (!phoneMode) {  // school-server features: background notifications and app updates from the server
+            if (Notifications.permitted(this)) NotificationWorker.schedule(this)
+            UpdateChecker.check(this, origin)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_OPEN)?.let { if (::web.isInitialized) web.loadUrl("$origin/$it") }
+        intent.getStringExtra(EXTRA_OPEN)?.let { if (::web.isInitialized) web.loadUrl((if (phoneMode) "$origin/index.html" else "$origin/") + it) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -156,6 +169,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun openSetup() {
+        ServerConfig.clear(this)  // lets the student choose again (on-phone data stays on the phone)
         startActivity(Intent(this, SetupActivity::class.java))
         finish()
     }

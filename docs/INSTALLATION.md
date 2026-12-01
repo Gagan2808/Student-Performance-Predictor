@@ -65,14 +65,10 @@ Set `HOST=0.0.0.0` in `.env`, run `restart.bat`, and open `http://<your-computer
 phone. Windows Firewall will ask once whether to allow Python. Your computer must stay on for this to work;
 for access from anywhere, deploy it (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 
-## Original analytics dashboard
+## Data exploration
 
-The original Streamlit dashboard is still included and unchanged:
-
-```bash
-.venv\Scripts\python -m streamlit run app.py     # Windows
-.venv/bin/python -m streamlit run app.py         # Linux/macOS
-```
+The analysis from the earlier Streamlit dashboard (each factor against the final score, correlations, score
+distribution, prediction errors, data quality) is now part of the platform: **How it works → Explore the data**.
 
 ## Troubleshooting
 

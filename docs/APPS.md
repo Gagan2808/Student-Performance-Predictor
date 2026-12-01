@@ -80,6 +80,24 @@ page and announced, but the in-app updater only installs uploaded ones.
 
 ---
 
+## Android app: two ways to use it
+
+On first start the app offers:
+
+* **Start on this phone** (no account, no internet, no server). The full student experience runs inside the app:
+  predictions, what-if analysis, history and progress chart, *How it works* with *Explore the data*, and the profile.
+  The website is packaged in the APK, predictions come from the platform's trained model running natively in
+  Kotlin (`LocalModel`, exported by `tools/export_model.py`; a unit test proves it gives the same answers as the server),
+  and data is kept in a private SQLite database on the phone (excluded from backups; *Delete all my data* in the
+  profile wipes it).
+* **Connect to your school**: enter the school's platform address to use the school account, notifications,
+  app updates and teacher/admin features, all on the shared backend.
+
+The student can switch later (*My profile → Connect to a school server*). On-phone data stays on the phone.
+
+**Download:** the latest signed APK is always at
+<https://github.com/Gagan2808/Student-Performance-Predictor/releases/latest/download/StudentPlatform.apk>
+
 ## Building the Android app (`apps/android`)
 
 Kotlin, single-activity app (`minSdk 26` = Android 8.0, `targetSdk 35`), about 0.8 MB.
@@ -103,6 +121,18 @@ export STUDENT_PLATFORM_URL=https://students.yourschool.org   # optional: skip t
 ```
 
 For each new version, raise `appVersionName` **and** `appVersionCode` in `gradle.properties`.
+
+**Making an update of the APK (step by step):**
+1. If the model was retrained (`python train.py`), export it into the app:
+   `python apps/android/tools/export_model.py` (writes `app/src/main/assets/model/*.json` and the test fixtures).
+2. Raise `appVersionName` (e.g. `2.1.0`) and `appVersionCode` (e.g. `4`) in `apps/android/gradle.properties`.
+3. Set the four `SPP_*` variables for **your** release key (the same key every time), then run
+   `./gradlew testReleaseUnitTest assembleRelease`. The unit tests must pass: they check that the phone's answers
+   match Python's.
+4. Publish `app/build/outputs/apk/release/app-release.apk`: as a new GitHub Release with the file named
+   `StudentPlatform.apk` (the "latest" link above then points to it), and/or in Admin → Apps.
+5. Phones that have the app install it over the old version and keep their data. Android refuses it if the
+   signing key differs.
 Release builds connect over **https only** and refuse plain `http://`.
 
 What the app does: first-start server setup (it checks that the address is a Student Platform), a secure WebView

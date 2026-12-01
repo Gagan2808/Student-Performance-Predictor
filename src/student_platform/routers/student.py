@@ -93,6 +93,11 @@ def model_insights(_: User = Depends(require_user)):
     return ml_service.insights()
 
 
+@router.get("/model/explore")
+def model_explore(_: User = Depends(require_user)):
+    return ml_service.explore()
+
+
 @router.post("/predict")
 def predict_preview(body: StudentInputs, _: User = Depends(require_user)):
     """Predict without saving (used for live what-if exploration)."""

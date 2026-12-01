@@ -3,12 +3,22 @@
     android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:gravity="center_horizontal" android:padding="28dp">
-        <ImageView android:layout_width="88dp" android:layout_height="88dp" android:layout_marginTop="40dp"
+        <ImageView android:layout_width="88dp" android:layout_height="88dp" android:layout_marginTop="24dp"
             android:src="@mipmap/ic_launcher" android:contentDescription="@null" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp"
-            android:text="@string/setup_title" android:textColor="@color/text" android:textSize="24sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
-            android:gravity="center" android:text="@string/setup_body" android:textColor="@color/text2" android:textSize="16sp" />
+            android:text="@string/app_name" android:textColor="@color/text" android:textSize="26sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:gravity="center" android:text="@string/setup_intro" android:textColor="@color/text2" android:textSize="16sp" />
+        <Button android:id="@+id/use_phone" android:layout_width="match_parent" android:layout_height="60dp"
+            android:layout_marginTop="24dp" android:backgroundTint="@color/brand" android:text="@string/use_phone"
+            android:textColor="#FFFFFF" android:textSize="17sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:gravity="center" android:text="@string/use_phone_hint" android:textColor="@color/text2" android:textSize="14sp" />
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="28dp" android:background="#33888888" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp"
+            android:text="@string/setup_title" android:textColor="@color/text" android:textSize="20sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:gravity="center" android:text="@string/setup_body" android:textColor="@color/text2" android:textSize="15sp" />
         <EditText android:id="@+id/server" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="24dp" android:hint="@string/setup_hint" android:importantForAutofill="no"
             android:inputType="textUri" android:imeOptions="actionGo" android:minHeight="52dp" android:textSize="17sp"
@@ -16,8 +26,8 @@
         <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:textColor="@color/error" android:visibility="gone" android:textSize="15sp" />
         <Button android:id="@+id/connect" android:layout_width="match_parent" android:layout_height="56dp"
-            android:layout_marginTop="16dp" android:backgroundTint="@color/brand" android:text="@string/setup_connect"
-            android:textColor="#FFFFFF" android:textSize="17sp" />
+            android:layout_marginTop="16dp" android:backgroundTint="@color/surface" android:text="@string/setup_connect"
+            android:textColor="@color/brand" android:textSize="17sp" />
         <ProgressBar android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:visibility="gone" />
     </LinearLayout>

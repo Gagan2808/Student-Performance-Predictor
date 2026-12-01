@@ -10,6 +10,17 @@ import java.net.URL
 object ServerConfig {
     private const val PREFS = "student_platform"
     private const val KEY_URL = "server_url"
+    private const val KEY_MODE = "mode"
+    const val MODE_PHONE = "phone"    // everything runs inside the app, no server needed
+    const val MODE_SERVER = "server"  // connected to the school's Student Platform
+
+    /** null = not chosen yet (the setup screen asks). */
+    fun mode(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MODE, null)
+            ?: if (BuildConfig.DEFAULT_SERVER_URL.isNotBlank()) MODE_SERVER else null
+
+    fun usePhone(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_MODE, MODE_PHONE).apply()
 
     fun get(context: Context): String? {
         val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_URL, null)
@@ -17,10 +28,10 @@ object ServerConfig {
     }
 
     fun save(context: Context, url: String) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_URL, url).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_URL, url).putString(KEY_MODE, MODE_SERVER).apply()
 
     fun clear(context: Context) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_URL).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_URL).remove(KEY_MODE).apply()
 
     /** Turns what the student typed into a clean origin like https://students.school.org, or explains why not. */
     fun normalize(input: String): Result<String> {

@@ -4,8 +4,8 @@ A multi-user web platform where students predict their exam performance, track t
 see which habits would help most. Teachers and admins manage accounts and monitor the system.
 It includes a self-repairing **Student System Doctor** and one-click Windows startup.
 
-Built with **Python · FastAPI · SQLAlchemy · PostgreSQL/SQLite · Pandas · Scikit-learn**, plus the original
-**Streamlit** analytics dashboard.
+Built with **Python · FastAPI · SQLAlchemy · PostgreSQL/SQLite · Pandas · Scikit-learn**, with Android (Kotlin) and
+Windows (Electron) apps.
 
 ![Student dashboard](docs/platform-dashboard.png)
 
@@ -40,7 +40,7 @@ the same backend, so one account works everywhere:
 
 | | |
 |---|---|
-| **Android app** | Kotlin app (`apps/android`, about 0.8 MB APK): background notifications, file downloads, asks before updating |
+| **Android app** | Kotlin app (`apps/android`, 1.6 MB APK). **Works on its own on the phone** (no server or internet), or connected to the school platform with notifications and updates. [Download the APK](https://github.com/Gagan2808/Student-Performance-Predictor/releases/latest/download/StudentPlatform.apk) |
 | **Windows app** | Electron app (`apps/desktop`), one-click installer with desktop shortcut, uninstaller, verified auto-updates |
 | **Install from browser** | Installable web app (PWA) on Android, iPhone/iPad, Chromebook, Mac, Windows; offline page; "Update now" |
 | **Any browser** | Nothing to install |
@@ -84,7 +84,6 @@ Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 ```
 ├── setup.bat start.bat stop.bat restart.bat health-check.bat   # Windows one-click scripts (+ .sh versions)
 ├── Dockerfile  render.yaml  .env.example                       # deployment and configuration
-├── app.py                         # original Streamlit analytics dashboard (unchanged features)
 ├── train.py                       # retrain the models
 ├── src/student_performance/       # ML package: data, preprocessing, training, evaluation, prediction
 ├── src/student_platform/          # web platform
@@ -97,7 +96,7 @@ Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 │   └── static/                    # responsive web app (HTML/CSS/JS, no build step)
 ├── apps/android/                  # Android app (Kotlin, Gradle)
 ├── apps/desktop/                  # Windows app (Electron, NSIS installer)
-├── tests/                         # 79 tests (ML, platform, security, privacy, apps, doctor)
+├── tests/                         # 77 Python tests + Android unit tests
 └── docs/                          # installation, deployment, architecture, reports
 ```
 
@@ -110,6 +109,7 @@ Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 | [APPS.md](docs/APPS.md) | Android, Windows and browser-installed apps: installing, publishing releases, building, signing |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it fits together, data model, security measures |
 | [DIAGNOSTIC_REPORT.md](docs/DIAGNOSTIC_REPORT.md) | Inspection of the original project and what was fixed |
+| [CONSOLIDATION_REPORT.md](docs/CONSOLIDATION_REPORT.md) | Merged features, removed duplicates and files, fixes, backend status |
 | [TESTING_REPORT.md](docs/TESTING_REPORT.md) | What was tested, results, and remaining issues |
 
 ## Development

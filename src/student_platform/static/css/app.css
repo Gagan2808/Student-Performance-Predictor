@@ -56,7 +56,10 @@ h2 { font-size: 1.2rem; }
 h3 { font-size: 1rem; }
 p { margin: 0 0 .75rem; }
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
-[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { box-shadow: none; outline: none; } /* headings focused on page change */
+/* Headings focused on page change: no ring. Two rules, because older browsers (e.g. Android 11's WebView)
+   drop a whole selector list when one part (:focus-visible) is unknown. */
+[tabindex="-1"]:focus { box-shadow: none; outline: none; }
+[tabindex="-1"]:focus-visible { box-shadow: none; outline: none; }
 .skip-link { position: absolute; left: -999px; top: 8px; background: var(--surface); padding: 8px 12px; z-index: 50; }
 .skip-link:focus { left: 8px; }
 .muted { color: var(--text-2); }

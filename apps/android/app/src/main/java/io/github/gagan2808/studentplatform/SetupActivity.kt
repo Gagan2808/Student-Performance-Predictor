@@ -50,6 +50,11 @@ class SetupActivity : AppCompatActivity() {
             }
         }
         button.setOnClickListener { connect() }
+        findViewById<Button>(R.id.use_phone).setOnClickListener {
+            ServerConfig.usePhone(this)
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            finish()
+        }
         input.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_GO) { connect(); true } else false }
     }
 }

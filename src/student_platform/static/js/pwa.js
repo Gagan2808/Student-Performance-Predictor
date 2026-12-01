@@ -94,8 +94,11 @@ function showUpdateBar(worker) {
   document.querySelector(".topbar").after(bar);
 }
 
+const onPhoneMode = () => Boolean(window.StudentPlatformNative && window.StudentPlatformNative.isLocal && window.StudentPlatformNative.isLocal());
+
 export async function registerServiceWorker() {
-  if (!("serviceWorker" in navigator) || !window.isSecureContext) return null;
+  // The Android app's on-phone mode already has every file inside the app; no caching worker is needed.
+  if (!("serviceWorker" in navigator) || !window.isSecureContext || onPhoneMode()) return null;
   try {
     swRegistration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
   } catch {
@@ -122,6 +125,7 @@ export async function registerServiceWorker() {
 
 // ---- connection status indicator ------------------------------------------------------------
 export function watchConnection() {
+  if (onPhoneMode()) return;  // works without internet
   let box = null, timer = 0;
   const show = (text, ok) => {
     clearTimeout(timer);

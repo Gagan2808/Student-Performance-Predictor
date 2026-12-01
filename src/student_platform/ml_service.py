@@ -6,24 +6,19 @@ import io
 import json
 import logging
 import threading
+from functools import lru_cache
 
+import numpy as np
 import pandas as pd
 
 from student_performance import config
 from student_performance.data import clean_data, load_raw_data
-from student_performance.predict import load_models, models_exist, predict_frame
+from student_performance.predict import load_models, models_exist, predict_frame, score_to_grade, what_if
 from student_performance.train import train
 
 log = logging.getLogger("student_platform.ml")
 _lock = threading.Lock()
 _models: tuple | None = None
-
-WHAT_IF_STEPS = {
-    "study_hours_per_week": 5.0,
-    "attendance_pct": 10.0,
-    "assignments_completed_pct": 10.0,
-    "tutoring_sessions_per_month": 2.0,
-}
 
 
 def ensure_models(allow_training: bool = True) -> None:
@@ -49,6 +44,7 @@ def reload_models() -> None:
     global _models
     with _lock:
         _models = None
+    explore.cache_clear()
     get_models()
 
 
@@ -73,31 +69,8 @@ def risk_level(pass_probability: float) -> str:
 
 
 def what_if_analysis(inputs: dict) -> list[dict]:
-    """Score change for one habit change at a time. All variants are scored in a single model call."""
-    from student_performance.data import coerce_features
-
     regressor, _ = get_models()
-    steps = {**WHAT_IF_STEPS, "sleep_hours": 1.0 if inputs["sleep_hours"] < 7.5 else -1.0}
-    variants, changes = [inputs], []
-    for feature, delta in steps.items():
-        lo, hi = config.NUMERIC_RANGES[feature]
-        current = float(inputs[feature])
-        new_value = min(max(current + delta, lo), hi)
-        if new_value != current:
-            variants.append({**inputs, feature: new_value})
-            changes.append((feature, current, new_value))
-    scores = regressor.predict(coerce_features(pd.DataFrame(variants)[config.FEATURES])).clip(0, 100)
-    rows = [
-        {
-            "feature": f,
-            "label": config.FEATURE_LABELS[f],
-            "from": a,
-            "to": b,
-            "score_change": round(float(scores[i + 1] - scores[0]), 2),
-        }
-        for i, (f, a, b) in enumerate(changes)
-    ]
-    return sorted(rows, key=lambda r: r["score_change"], reverse=True)
+    return [{**r, "label": config.FEATURE_LABELS[r["feature"]]} for r in what_if(inputs, regressor)]
 
 
 def insights() -> dict:
@@ -105,14 +78,14 @@ def insights() -> dict:
     get_models()
     metrics = json.loads(config.METRICS_PATH.read_text())
     df = clean_data(load_raw_data())
-    grades = pd.cut(df[config.TARGET], bins=[-1, 50, 60, 70, 85, 101], labels=list("FDCBA"), right=False)
+    grades = df[config.TARGET].map(score_to_grade)
     return {
         "trained_at": metrics["trained_at"],
         "dataset": {
             "students": int(len(df)),
             "average_score": round(float(df[config.TARGET].mean()), 1),
             "pass_rate": round(float(df[config.PASS_TARGET].mean()), 3),
-            "grade_counts": {g: int(grades.value_counts().get(g, 0)) for g in "ABCDF"},
+            "grade_counts": {g: int((grades == g).sum()) for _, g in config.GRADE_BOUNDARIES},
             "synthetic": True,
         },
         "regression": metrics["regression"],
@@ -122,6 +95,74 @@ def insights() -> dict:
         ],
         "pass_mark": config.PASS_MARK,
         "grade_boundaries": config.GRADE_BOUNDARIES,
+    }
+
+
+@lru_cache(maxsize=1)
+def explore() -> dict:
+    """Aggregate view of the training data (no individual records): distributions, each factor's
+    relationship with the final score, correlations, prediction errors and data quality.
+    (Brings the analysis from the former Streamlit dashboard into the platform.)"""
+    from student_performance.data import data_quality_report
+    from student_performance.train import split_data
+
+    raw = load_raw_data()
+    df = clean_data(raw)
+    regressor, _ = get_models()
+
+    def hist(values, edges):
+        counts = np.histogram(values, bins=edges)[0]
+        return [{"label": f"{edges[i]:g}", "count": int(c)} for i, c in enumerate(counts)]
+
+    features = {}
+    for f in config.NUMERIC_FEATURES:
+        groups = pd.qcut(df[f], q=5, duplicates="drop")
+        agg = df.groupby(groups, observed=True).agg(
+            n=(config.TARGET, "size"), avg=(config.TARGET, "mean"), pass_rate=(config.PASS_TARGET, "mean")
+        )
+        features[f] = [
+            {
+                "label": f"{iv.left:.1f}–{iv.right:.1f}",
+                "n": int(r.n),
+                "avg_score": round(float(r.avg), 1),
+                "pass_rate": round(float(r.pass_rate), 3),
+            }
+            for iv, r in agg.iterrows()
+        ]
+    for f in config.CATEGORICAL_FEATURES:
+        agg = df.groupby(f).agg(
+            n=(config.TARGET, "size"), avg=(config.TARGET, "mean"), pass_rate=(config.PASS_TARGET, "mean")
+        )
+        features[f] = [
+            {
+                "label": lvl,
+                "n": int(agg.loc[lvl, "n"]),
+                "avg_score": round(float(agg.loc[lvl, "avg"]), 1),
+                "pass_rate": round(float(agg.loc[lvl, "pass_rate"]), 3),
+            }
+            for lvl in config.CATEGORY_LEVELS[f]
+            if lvl in agg.index
+        ]
+    corr = df[config.NUMERIC_FEATURES + [config.TARGET]].corr()[config.TARGET].drop(config.TARGET)
+    _, test = split_data(df)
+    residuals = test[config.TARGET].to_numpy() - regressor.predict(test[config.FEATURES])
+    quality = data_quality_report(raw)
+    return {
+        "features": features,
+        "labels": {f: config.FEATURE_LABELS[f] for f in config.FEATURES},
+        "score_histogram": hist(df[config.TARGET], list(range(20, 101, 5))),
+        "correlations": sorted(
+            [{"feature": f, "label": config.FEATURE_LABELS[f], "r": round(float(v), 3)} for f, v in corr.items()],
+            key=lambda c: -abs(c["r"]),
+        ),
+        "residual_histogram": hist(residuals, list(range(-16, 17, 2))),
+        "within_5_points_pct": round(float(np.mean(np.abs(residuals) <= 5) * 100), 1),
+        "quality": {
+            **quality,
+            "clean_rows": int(len(df)),
+            "missing_labels": {config.FEATURE_LABELS.get(k, k): v for k, v in quality["missing_values"].items()},
+        },
+        "pass_mark": config.PASS_MARK,
     }
 
 

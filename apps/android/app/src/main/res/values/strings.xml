@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Student Platform</string>
-    <string name="setup_title">Connect to your school</string>
-    <string name="setup_body">Enter the address of your school\'s Student Platform. Your teacher can give it to you, for example https://students.yourschool.org</string>
+    <string name="setup_intro">Predict your exam score, see what helps most and track your progress.</string>
+    <string name="use_phone">Start on this phone</string>
+    <string name="use_phone_hint">No account or internet needed. Your data stays on this phone.</string>
+    <string name="setup_title">Or connect to your school</string>
+    <string name="setup_body">If your school runs the Student Platform, enter its address to use your school account.</string>
     <string name="setup_hint">https://…</string>
     <string name="setup_connect">Connect</string>
     <string name="setup_checking">Checking the address…</string>

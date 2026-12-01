@@ -78,6 +78,17 @@ Chromium via Playwright, Docker 29). "Not tested" items are listed honestly at t
 8. The Windows installer build needed Wine (which crashes in this environment). It now uses electron-builder's
    built-in uninstaller extractor, so it builds on Linux, macOS or Windows.
 
+## Consolidation and Android on-phone mode (2026-12-01)
+
+| Check | How | Result |
+|---|---|---|
+| Python tests | `pytest`: 77 tests (the 3 Streamlit tests went with the dashboard; 1 new test for data exploration) | ✅ |
+| Phone vs server | Kotlin unit tests: scores for 200 held-out students within 1e-9 of Python's, pass chances within 1e-12, what-if identical, validation rules identical | ✅ 4/4 |
+| Release APK | `apksigner verify` (v2 signature), `zipalign -c`, `unzip -t` (not corrupted), `aapt2 dump badging`: `io.github.gagan2808.studentplatform` 2.0.0 (code 3), min Android 8.0, target 15, 1.6 MB | ✅ |
+| On a device, **no network** (Android 11 emulator, airplane mode) | Fresh install → *Start on this phone* → dashboard → prediction 65.4 / C / 84% (same as the server) with what-if → history → *How it works* + *Explore the data* → profile edit → app fully closed and reopened (data kept) → app updated in place (data kept) → *Delete all my data* | ✅ |
+| Release build on the device | Signed release APK: offline start, prediction, insights; no crashes in the log | ✅ |
+| Lint, doctor | `ruff`; System Doctor 0 errors | ✅ |
+
 ## Not tested here (needs your environment)
 
 | Item | Why | What to do |

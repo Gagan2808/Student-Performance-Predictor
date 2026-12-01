@@ -33,7 +33,18 @@ class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }
 
+// Android app "on this phone" mode: the same API, answered by the app's built-in engine and private database.
+const localApi = () => (window.StudentPlatformNative && window.StudentPlatformNative.isLocal && window.StudentPlatformNative.isLocal()
+  ? window.StudentPlatformNative : null);
+
 async function api(method, path, body, { raw = false, form = false } = {}) {
+  const local = localApi();
+  if (local) {
+    if (raw || form) throw new ApiError("This feature needs a school server.", 400);
+    const res = JSON.parse(local.localApi(method, path, body === undefined ? "" : JSON.stringify(body)));
+    if (res.status >= 400) throw new ApiError((res.body && res.body.detail) || `Request failed (${res.status}).`, res.status);
+    return res.status === 204 ? null : res.body;
+  }
   const headers = { "X-Requested-With": "XMLHttpRequest" };
   let payload;
   if (form) payload = body;
@@ -185,7 +196,7 @@ async function pollNotifications(initial = false) {
 }
 
 function startPolling() {
-  if (state.polling) return;
+  if (state.polling || localApi()) return;  // no server notifications in on-phone mode
   state.polling = true;
   pollNotifications(true);
   setInterval(() => { if (document.visibilityState === "visible") pollNotifications(); }, 60000);
@@ -196,6 +207,7 @@ function renderNav(route) {
   const link = (href, text, cls) => h("a", { href, class: cls, "aria-current": route === href.slice(1) ? "page" : false }, text);
   // Inside the Android/Windows app the "Download app" link would point at itself, so it's hidden there.
   const download = pwa.nativeApp() ? null : link("#/download", "Download app", "nav-download");
+  const onPhone = state.user && state.user.local;
   if (state.user) {
     links.push(link("#/dashboard", "Dashboard"), link("#/predict", "New prediction"), link("#/history", "My history"),
       link("#/insights", "How it works"));
@@ -207,9 +219,9 @@ function renderNav(route) {
     icon.innerHTML = BELL_SVG;  // fixed markup, no user data
     const bell = h("a", { href: "#/notifications", class: "bell", id: "bell", "aria-label": "Notifications",
       "aria-current": route === "/notifications" ? "page" : false }, icon, h("span", { class: "count", id: "bell-count", hidden: true }));
-    links.push(h("span", { class: "nav-sep", "aria-hidden": "true" }), download, bell,
+    links.push(h("span", { class: "nav-sep", "aria-hidden": "true" }), download, onPhone ? null : bell,
       link("#/profile", state.user.full_name.split(" ")[0]),
-      h("button", { class: "linklike", type: "button", onclick: logout }, "Log out"));
+      onPhone ? null : h("button", { class: "linklike", type: "button", onclick: logout }, "Log out"));
   } else {
     links.push(download, link("#/login", "Log in"), link("#/register", "Create account"));
   }
@@ -502,7 +514,7 @@ function pager(data, pageNo, base, extra = "") {
 }
 
 async function viewInsights() {
-  const d = await api("GET", "/api/model/insights");
+  const [d, ex] = await Promise.all([api("GET", "/api/model/insights"), api("GET", "/api/model/explore")]);
   const reg = d.regression, clf = d.classification;
   const cvChart = h("div", { class: "chart-box" }), fiChart = h("div", { class: "chart-box" }), gradeChart = h("div", { class: "chart-box" });
   const cm = clf.test.confusion_matrix;
@@ -532,6 +544,7 @@ async function viewInsights() {
             h("tr", {}, h("th", { scope: "row" }, "Actually passed"), h("td", { class: "num" }, cm[1][0]), h("td", { class: "num" }, cm[1][1]))))),
         h("p", { class: "muted small section-gap" },
           "The model is tuned to catch students at risk, so it sometimes flags students who go on to pass — better safe than sorry."))),
+    exploreSection(ex),
     h("p", { class: "muted small section-gap" }, `Model trained ${fmtDate(d.trained_at)}.`));
   requestAnimationFrame(() => {
     hbar(fiChart, d.feature_importance.filter((f) => f.importance > 0.05).map((f) => ({ label: f.label, value: f.importance })),
@@ -544,8 +557,54 @@ async function viewInsights() {
   return root;
 }
 
+/** "Explore the data": how each factor relates to the final score (aggregates only, no individual records). */
+function exploreSection(ex) {
+  const select = h("select", { id: "explore-factor", "aria-label": "Factor to explore" },
+    Object.keys(ex.features).map((f) => h("option", { value: f }, ex.labels[f])));
+  const avgChart = h("div", { class: "chart-box" }), passChart = h("div", { class: "chart-box" });
+  const draw = () => {
+    const rows = ex.features[select.value];
+    vbar(avgChart, rows.map((r) => ({ label: r.label, value: r.avg_score, display: r.avg_score.toFixed(1) })), { label: "Average final score by group" });
+    vbar(passChart, rows.map((r) => ({ label: r.label, value: Math.round(r.pass_rate * 100), display: pct(r.pass_rate) })), { label: "Pass rate by group" });
+  };
+  select.addEventListener("change", draw);
+  const corrChart = h("div", { class: "chart-box" }), histChart = h("div", { class: "chart-box" }), residChart = h("div", { class: "chart-box" });
+  const q = ex.quality;
+  const section = h("div", {},
+    h("h2", { class: "section-gap" }, "Explore the data"),
+    h("div", { class: "card section-gap" },
+      h("div", { class: "toolbar" }, h("label", { for: "explore-factor" }, "Factor:"), select),
+      h("div", { class: "grid grid-2" },
+        h("div", {}, h("h3", {}, "Average final score"), avgChart),
+        h("div", {}, h("h3", {}, "Pass rate"), passChart)),
+      h("p", { class: "muted small" }, "Students are split into groups by the chosen factor (numbers: five equal-sized groups).")),
+    h("div", { class: "grid grid-2 section-gap" },
+      h("div", { class: "card" }, h("h2", {}, "Which factors move with the score"),
+        h("p", { class: "muted small" }, "Correlation with the final score: +1 rises together, 0 unrelated, −1 opposite."), corrChart),
+      h("div", { class: "card" }, h("h2", {}, "Final scores in the data"),
+        h("p", { class: "muted small" }, `Number of students per 5-point band. Pass mark: ${ex.pass_mark}.`), histChart)),
+    h("div", { class: "grid grid-2 section-gap" },
+      h("div", { class: "card" }, h("h2", {}, "How far off are the predictions?"),
+        h("p", { class: "muted small" }, `Actual minus predicted score for students the model never saw. ${ex.within_5_points_pct}% are within ±5 points.`), residChart),
+      h("div", { class: "card" }, h("h2", {}, "Data quality"),
+        h("dl", { class: "kv" },
+          h("dt", {}, "Rows in the file"), h("dd", {}, q.rows.toLocaleString()),
+          h("dt", {}, "Duplicates removed"), h("dd", {}, q.duplicate_rows),
+          h("dt", {}, "Students used"), h("dd", {}, q.clean_rows.toLocaleString()),
+          ...Object.entries(q.missing_labels).flatMap(([k, v]) => [h("dt", {}, `Missing: ${k}`), h("dd", {}, v)])),
+        h("p", { class: "muted small section-gap" }, "Missing values are filled in automatically (typical value) before predicting."))));
+  requestAnimationFrame(() => {
+    draw();
+    hbar(corrChart, ex.correlations.map((c) => ({ label: c.label, value: c.r })), { label: "Correlation with final score", diverging: true, format: (v) => v.toFixed(2) });
+    vbar(histChart, ex.score_histogram.map((b) => ({ label: b.label, value: b.count })), { label: "Students by final score", showValues: false, everyNthLabel: 2 });
+    vbar(residChart, ex.residual_histogram.map((b) => ({ label: b.label, value: b.count })), { label: "Prediction errors", showValues: false, everyNthLabel: 2 });
+  });
+  return section;
+}
+
 async function viewProfile() {
   const u = await api("GET", "/api/me");
+  if (u.local) return localProfile(u);
   const profile = h("form", { novalidate: true },
     field("Full name", h("input", { type: "text", name: "full_name", value: u.full_name, required: true, maxlength: 120 })),
     field("Email", h("input", { type: "email", value: u.email, disabled: true }), { hint: "Contact an administrator to change your email." }),
@@ -588,6 +647,40 @@ async function viewProfile() {
       h("div", { class: "card" }, h("h2", {}, "Password"), pw)),
     h("div", { class: "card danger-zone section-gap" }, h("h2", {}, "Delete account"),
       h("p", { class: "muted" }, "Removes your account and every prediction you saved."), del));
+}
+
+function localProfile(u) {
+  const profile = h("form", { novalidate: true },
+    field("Your name", h("input", { type: "text", name: "full_name", value: u.full_name, required: true, maxlength: 120 })),
+    h("div", { class: "grid grid-2" },
+      field("School", h("input", { type: "text", name: "school", value: u.school, maxlength: 120 })),
+      field("Class", h("input", { type: "text", name: "class_name", value: u.class_name, maxlength: 60 }))),
+    h("button", { class: "btn btn-primary", type: "submit" }, "Save changes"));
+  onSubmit(profile, async (fd) => {
+    state.user = await api("PATCH", "/api/me", Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v).trim()])));
+    renderNav(currentRoute().path);
+    toast("Profile saved.");
+  }, "Saving…");
+  const wipe = h("button", { class: "btn btn-danger", type: "button" }, "Delete all my data");
+  wipe.addEventListener("click", async () => {
+    const ok = await confirmDialog("Delete all your data?", "Your profile and every saved prediction are removed from this phone. This can't be undone.", "Delete everything", true);
+    if (!ok) return;
+    await api("DELETE", "/api/me", {});
+    toast("All data deleted.");
+    state.user = await api("GET", "/api/auth/me");
+    go("#/dashboard");
+  });
+  const server = h("button", { class: "btn btn-secondary", type: "button" }, "Connect to a school server");
+  server.addEventListener("click", () => window.StudentPlatformNative.changeServer());
+  return h("div", {}, page("My profile", "This app is running on your phone. Nothing is sent anywhere."),
+    h("div", { class: "grid grid-2" },
+      h("div", { class: "card" }, h("h2", {}, "Personal details"), profile),
+      h("div", { class: "card" }, h("h2", {}, "Your data"),
+        h("p", { class: "muted" }, `Saved privately on this phone: ${u.prediction_count} prediction${u.prediction_count === 1 ? "" : "s"}. Uninstalling the app removes it.`),
+        h("div", { class: "actions" }, wipe),
+        h("h2", { class: "section-gap" }, "School account"),
+        h("p", { class: "muted" }, "If your school runs the Student Platform, you can connect to it to use your school account, notifications and teacher features."),
+        h("div", { class: "actions" }, server))));
 }
 
 // ---------------------------------------------------------------------------------------------

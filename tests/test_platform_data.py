@@ -152,3 +152,19 @@ def test_admin_can_see_error_logs(admin_client):
     logging.getLogger("student_platform.test").error("Synthetic failure for the log viewer")
     items = admin_client.get("/api/admin/logs?level=ERROR").json()["items"]
     assert any("Synthetic failure" in i["message"] for i in items)
+
+
+def test_explore_the_data(client):
+    """The data exploration merged from the former Streamlit dashboard (aggregates only, no student records)."""
+    assert client.get("/api/model/explore").status_code == 401
+    register(client)
+    ex = client.get("/api/model/explore").json()
+    from student_performance import config
+
+    assert set(ex["features"]) == set(config.FEATURES)
+    for rows in ex["features"].values():
+        assert rows and all(0 <= r["pass_rate"] <= 1 and r["n"] > 0 for r in rows)
+    assert ex["correlations"][0]["feature"] == "previous_score"  # strongest relationship in this data
+    assert sum(b["count"] for b in ex["score_histogram"]) == ex["quality"]["clean_rows"]
+    assert 0 < ex["within_5_points_pct"] <= 100
+    assert "student_id" not in str(ex)  # never individual records

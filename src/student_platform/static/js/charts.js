@@ -41,10 +41,12 @@ export function hbar(container, data, { label = "Bar chart", format = (v) => v.t
   const minV = diverging ? -maxAbs : 0;
   const x = (v) => plotX + ((v - minV) / (maxAbs - minV)) * plotW;
   const zero = x(0);
-  svg.append(el("line", { x1: zero, x2: zero, y1: top, y2: height - 20, class: "axis" }));
+  // Zero line: one long line on wide screens; on narrow ones only beside each bar, so it never crosses label text.
+  if (!narrow) svg.append(el("line", { x1: zero, x2: zero, y1: top, y2: height - 20, class: "axis" }));
   data.forEach((d, i) => {
     const y = top + i * rowH;
     const barY = narrow ? y + 20 : y + 6, barH = narrow ? 18 : rowH - 12;
+    if (narrow) svg.append(el("line", { x1: zero, x2: zero, y1: barY - 2, y2: barY + barH + 2, class: "axis" }));
     if (narrow) svg.append(el("text", { x: plotX, y: y + 14, class: "tick" }, d.label));
     else svg.append(el("text", { x: labelW - 8, y: y + rowH / 2 + 4, "text-anchor": "end", class: "tick" }, d.label));
     const x0 = Math.min(zero, x(d.value)), w = Math.max(2, Math.abs(x(d.value) - zero));

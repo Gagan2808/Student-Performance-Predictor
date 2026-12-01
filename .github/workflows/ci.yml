@@ -57,8 +57,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Build debug APK (unsigned release needs your signing key; see docs/APPS.md)
-        run: ./gradlew --no-daemon assembleDebug
+      - name: Unit tests (on-phone model must match the server's) and debug APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: android-debug-apk
