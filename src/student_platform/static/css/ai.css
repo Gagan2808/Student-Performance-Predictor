@@ -1,0 +1,45 @@
+/* AI Brain page (add-on). Uses the colour tokens from app.css, so light and dark mode work automatically. */
+.ai-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; color: var(--text-2); }
+.ai-setup ul { padding-left: 20px; }
+.ai-setup li + li { margin-top: 6px; }
+.ai-providers h3 { font-size: 1rem; margin: 16px 0 6px; }
+
+.ai-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .ai-layout { grid-template-columns: 1fr; } }
+.ai-side > * + * { margin-top: 16px; }
+.ai-side h2 { font-size: 1.05rem; margin: 0 0 10px; }
+
+.ai-chat { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.ai-log { min-height: 320px; max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+          padding: 4px; overscroll-behavior: contain; }
+.ai-msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); }
+.ai-user { align-self: flex-end; background: var(--primary-soft); border-color: transparent; }
+.ai-assistant { align-self: flex-start; background: var(--surface-2); border-color: transparent; }
+.ai-who { font-size: .78rem; font-weight: 600; color: var(--text-2); margin-bottom: 2px; }
+.ai-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.ai-thinking .ai-text { color: var(--text-2); font-style: italic; }
+.ai-meta { font-size: .75rem; color: var(--text-2); margin-top: 6px; }
+.ai-notice { font-size: .8rem; color: var(--warn-ink); background: var(--warn-bg); border-radius: 6px;
+             padding: 4px 8px; margin-top: 6px; }
+@media (max-width: 600px) { .ai-msg { max-width: 100%; } .ai-log { max-height: none; min-height: 240px; } }
+
+.ai-empty { margin: auto 0; text-align: center; color: var(--text-2); padding: 16px 8px; }
+.ai-starters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+.ai-starters .btn { white-space: normal; text-align: left; }
+
+.ai-composer textarea { resize: vertical; min-height: 72px; }
+.ai-composer-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.ai-saved-note { font-size: .82rem; margin: 0; }
+
+.ai-conversations, .ai-memories { list-style: none; margin: 0; padding: 0; }
+.ai-conversations li, .ai-memories li { display: flex; align-items: center; gap: 8px; padding: 6px 0;
+                                        border-bottom: 1px solid var(--grid); overflow-wrap: anywhere; }
+.ai-conversations li:last-child, .ai-memories li:last-child { border-bottom: 0; }
+.ai-conv-title { flex: 1; text-align: left; min-width: 0; }
+.ai-conv-title[aria-current="true"] { font-weight: 700; }
+.ai-memories li { flex-wrap: wrap; }
+.ai-memories li .btn { margin-left: auto; }
+.ai-memory-form { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+.ai-conv-title { background: none; border: 0; padding: 8px 0; min-height: 36px; font: inherit; color: var(--primary);
+                 cursor: pointer; }
+.ai-conv-title:hover { text-decoration: underline; }

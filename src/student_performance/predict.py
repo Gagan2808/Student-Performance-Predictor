@@ -52,28 +52,29 @@ def predict_student(student: dict, regressor, classifier) -> dict:
     }
 
 
-def what_if(student: dict, regressor, changes: dict[str, float]) -> list[dict]:
-    """Predicted score change for small improvements to individual habits."""
-    base = float(np.clip(regressor.predict(coerce_features(pd.DataFrame([student])[config.FEATURES]))[0], 0, 100))
-    rows = []
+def what_if(student: dict, regressor, changes: dict[str, float] | None = None) -> list[dict]:
+    """Predicted score change when one habit changes at a time (all variants scored in one model call).
+
+    ``changes`` maps a numeric feature to the step to try; by default ``config.WHAT_IF_STEPS`` (sleep moves
+    towards the 7-8 hour optimum). Values are kept inside their valid ranges; unchanged ones are skipped.
+    """
+    if changes is None:
+        changes = {**config.WHAT_IF_STEPS, "sleep_hours": 1.0 if float(student["sleep_hours"]) < 7.5 else -1.0}
+    variants, applied = [student], []
     for feature, delta in changes.items():
         lo, hi = config.NUMERIC_RANGES[feature]
         current = student.get(feature)
         if current is None or pd.isna(current):
             continue
-        new_value = float(np.clip(current + delta, lo, hi))
-        if new_value == current:
-            continue
-        modified = {**student, feature: new_value}
-        new_score = float(
-            np.clip(regressor.predict(coerce_features(pd.DataFrame([modified])[config.FEATURES]))[0], 0, 100)
-        )
-        rows.append(
-            {
-                "feature": feature,
-                "from": current,
-                "to": new_value,
-                "score_change": round(new_score - base, 2),
-            }
-        )
+        new_value = float(np.clip(float(current) + delta, lo, hi))
+        if new_value != float(current):
+            variants.append({**student, feature: new_value})
+            applied.append((feature, current, new_value))
+    if not applied:
+        return []
+    scores = np.clip(regressor.predict(coerce_features(pd.DataFrame(variants)[config.FEATURES])), 0, 100)
+    rows = [
+        {"feature": f, "from": a, "to": b, "score_change": round(float(scores[i + 1] - scores[0]), 2)}
+        for i, (f, a, b) in enumerate(applied)
+    ]
     return sorted(rows, key=lambda r: r["score_change"], reverse=True)

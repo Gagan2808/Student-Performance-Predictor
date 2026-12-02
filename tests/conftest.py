@@ -34,3 +34,6 @@ def student():
         "internet_access": "Yes",
         "extracurricular": "No",
     }
+
+
+from platform_conftest import client  # noqa: E402,F401  (web-platform fixture)

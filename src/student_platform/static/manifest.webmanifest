@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Student Platform",
+  "short_name": "Students",
+  "description": "Predict your exam performance, track your progress and see what helps most.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#f6f7f9",
+  "theme_color": "#1f6fd0",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/static/img/screen-mobile.jpg", "sizes": "540x919", "type": "image/jpeg", "form_factor": "narrow", "label": "Your dashboard on a phone" },
+    { "src": "/static/img/screen-desktop.jpg", "sizes": "1280x860", "type": "image/jpeg", "form_factor": "wide", "label": "Your dashboard on a computer" }
+  ],
+  "shortcuts": [
+    { "name": "New prediction", "url": "/#/predict", "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "My history", "url": "/#/history", "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

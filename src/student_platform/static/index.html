@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Platform</title>
+  <meta name="description" content="Predict your exam performance, track progress and see what helps most.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#1f6fd0">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Students">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script type="module" src="/static/js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Student Platform home">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3Zm-6.5 9.7V17c0 1.7 2.9 3.5 6.5 3.5s6.5-1.8 6.5-3.5v-4.3L12 16.2l-6.5-3.5Z" fill="currentColor"/></svg>
+      <span>Student Platform</span>
+    </a>
+    <button class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="nav" hidden>Menu</button>
+    <nav id="nav" aria-label="Main"></nav>
+  </header>
+  <div id="banner" class="banner" role="status" hidden></div>
+  <main id="main" tabindex="-1">
+    <div id="app"><p class="loading" role="status">Loading…</p></div>
+  </main>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <noscript><p class="noscript">This website needs JavaScript. Please enable it in your browser.</p></noscript>
+</body>
+</html>

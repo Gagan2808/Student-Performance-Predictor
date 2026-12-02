@@ -72,5 +72,13 @@ FEATURE_LABELS = {
     "final_score": "Final score",
 }
 
+# What-if analysis: how far each habit is moved (sleep is moved towards its 7-8 hour optimum).
+WHAT_IF_STEPS = {
+    "study_hours_per_week": 5.0,
+    "attendance_pct": 10.0,
+    "assignments_completed_pct": 10.0,
+    "tutoring_sessions_per_month": 2.0,
+}
+
 # Letter-grade boundaries (lower bound inclusive), highest first.
 GRADE_BOUNDARIES = [(85, "A"), (70, "B"), (60, "C"), (50, "D"), (0, "F")]

@@ -1,136 +1,130 @@
-# 🎓 Student Performance Predictor
+# 🎓 Student Performance Platform
 
-Predicts a student's **final exam score** and their **risk of failing** from study habits,
-attendance, previous results and background, and lets you explore the data, the models
-and what-if scenarios in an interactive **Streamlit** dashboard.
+A multi-user web platform where students predict their exam performance, track their progress privately, and
+see which habits would help most. Teachers and admins manage accounts and monitor the system.
+It includes a self-repairing **Student System Doctor** and one-click Windows startup.
 
-Built with **Python · Pandas · Scikit-learn · Streamlit · Plotly**.
+Built with **Python · FastAPI · SQLAlchemy · PostgreSQL/SQLite · Pandas · Scikit-learn**, with Android (Kotlin) and
+Windows (Electron) apps.
 
-![Dashboard overview](docs/overview.png)
+![Student dashboard](docs/platform-dashboard.png)
 
-## Features
+## What's inside
 
-- **Data pipeline**: loading, schema validation, duplicate removal, range clipping and
-  missing-value imputation.
-- **Leak-free preprocessing**: imputation, scaling and one-hot encoding happen inside a
-  Scikit-learn `Pipeline`, fitted on the training split only.
-- **Model selection**: 4 regressors and 2 classifiers compared with 5-fold cross-validation;
-  the best is chosen automatically.
-- **Two predictions**: a final score (0–100) with a letter grade, and a pass/fail probability
-  that is tuned to catch at-risk students.
-- **Evaluation and explanation**: R², MAE, RMSE, balanced accuracy, ROC AUC, confusion matrix
-  and permutation feature importance.
-- **Interactive dashboard** with five tabs: overview, data exploration, model performance,
-  single-student prediction with *what-if* analysis, and CSV batch prediction.
-- **Tested**: 30 pytest tests, including a headless end-to-end test of the Streamlit app,
-  plus GitHub Actions CI.
+**For students**
+- Register, log in, log out, forgot/reset password, change password, delete account
+- **New prediction:** predicted final score, grade, chance of passing, and a status (on track, borderline or at risk)
+- **What-if analysis:** how much each habit change (study hours, attendance, tutoring…) would raise the score
+- **Private history and dashboard** with a progress chart. No other student can see your data.
+- **How it works:** model accuracy and the factors that matter most
+- **AI Brain:** a personal study chatbot in English, हिन्दी and Hinglish, with optional memory (local Ollama or Claude; see [docs/AI_BRAIN.md](docs/AI_BRAIN.md))
+- Works on phones, tablets and desktops, in light and dark mode
+
+**For administrators**
+- Student list with search, activate/deactivate accounts, platform statistics
+- System health: uptime, response times, errors, database and model status
+- **Student System Doctor** from the browser, error-log viewer, security-event log
+- Settings: open/close registration, announcement banner, account deletion
+- Database backups, and batch prediction for a whole class from a CSV file
+
+**Student System Doctor** (`health-check.bat` or Admin → System) checks 12 areas: frontend, backend,
+database, API, CMD and scripts, dependencies, configuration, ports, authentication, security, performance
+and the ML model. It explains each problem in plain language, **repairs safe problems automatically**,
+**asks before risky ones**, re-tests after every repair, and reports `HEALTHY` / `WARNING` / `ERROR` / `FIXED`.
+
+![System doctor in the admin panel](docs/platform-admin-doctor.png)
+
+## Apps for phones, tablets and computers
+
+Students click **Download app** on the platform and get the right option for their device. Every version uses
+the same backend, so one account works everywhere:
+
+| | |
+|---|---|
+| **Android app** | Kotlin app (`apps/android`, 1.6 MB APK). **Works on its own on the phone** (no server or internet), or connected to the school platform with notifications and updates. APK: see [Releases](https://github.com/Gagan2808/Student-Performance-Predictor/releases) and [docs/APPS.md](docs/APPS.md) |
+| **Windows app** | Electron app (`apps/desktop`), one-click installer with desktop shortcut, uninstaller, verified auto-updates |
+| **Install from browser** | Installable web app (PWA) on Android, iPhone/iPad, Chromebook, Mac, Windows; offline page; "Update now" |
+| **Any browser** | Nothing to install |
+
+Admins publish new app versions in **Admin → Apps** (validated uploads, publish/withdraw, release notes,
+student notifications, download statistics). Guide: **[docs/APPS.md](docs/APPS.md)**.
+
+## Quick start (Windows)
+
+1. Install Python 3.12 from python.org and tick **"Add python.exe to PATH"**.
+2. Download this project (**Code → Download ZIP**) and extract it.
+3. Double-click **`setup.bat`** (first time), then **`start.bat`**.
+
+| Script | Purpose |
+|---|---|
+| `setup.bat` | One-time install: `.venv`, packages, `.env`, database, model, admin account |
+| `start.bat` / `stop.bat` / `restart.bat` | Start (opens the browser), stop, restart |
+| `health-check.bat` | Student System Doctor: check and repair |
+
+Linux/macOS: `./setup.sh`, `./start.sh`, `./stop.sh`, `./health-check.sh`.
+Full guide: **[docs/INSTALLATION.md](docs/INSTALLATION.md)**.
+
+## Put it online for every student
+
+Students only need a browser once the platform is hosted. The repository includes a `Dockerfile` and a
+Render blueprint (`render.yaml`) that creates the website and a PostgreSQL database together, with HTTPS.
+Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
 ## Results (held-out test set, 200 students)
 
-| Task | Selected model | Key metrics |
+| Task | Model | Metrics |
 |---|---|---|
-| Final score (regression) | Gradient Boosting | R² **0.71**, MAE **4.3 pts**, RMSE 5.2 pts, 68% within ±5 pts |
-| Pass / fail (classification) | Logistic Regression (balanced) | Balanced accuracy **0.75**, ROC AUC **0.87**, catches **70%** of failing students |
+| Final score | Gradient Boosting | R² **0.71**, typical error **±4.3 points** |
+| Pass / fail | Logistic Regression (balanced) | Balanced accuracy **0.75**, ROC AUC **0.87**, catches **70%** of failing students |
 
-Cross-validated comparison (5 folds, training set):
-
-| Regressor | CV RMSE | CV R² |
-|---|---|---|
-| **Gradient Boosting** | **5.53** | **0.709** |
-| Ridge Regression | 5.97 | 0.662 |
-| Linear Regression | 5.97 | 0.662 |
-| Random Forest | 6.32 | 0.621 |
-
-The most important features are previous score, weekly study hours, sleep, attendance and
-motivation. Full numbers are in [`reports/metrics.json`](reports/metrics.json).
-
-> **Why balanced accuracy?** About 85% of students pass, so a model that always predicts
-> "pass" would already be 85% accurate while being useless. The classifier uses balanced class
-> weights and is selected by balanced accuracy, so it focuses on finding students who need help.
-
-## Quick start
-
-```bash
-git clone https://github.com/Gagan2808/Student-Performance-Predictor.git
-cd Student-Performance-Predictor
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-
-python train.py           # trains both models (~15 s) and writes reports/metrics.json
-streamlit run app.py      # opens the dashboard at http://localhost:8501
-pytest                    # runs the test suite
-```
-
-The dashboard also trains the models automatically on first launch if they are missing.
-A `Makefile` provides shortcuts: `make train`, `make app`, `make test`, `make lint`.
-
-![Prediction with what-if analysis](docs/predict.png)
+> The bundled data is **synthetic** (generated with realistic patterns). Replace
+> `data/student_performance.csv` with real data that has the same columns, then run `python train.py`.
 
 ## Project structure
 
 ```
-├── app.py                         # Streamlit dashboard
-├── train.py                       # `python train.py` entry point
-├── data/student_performance.csv   # dataset (synthetic, 1,010 rows)
-├── models/                        # trained pipelines (*.joblib, git-ignored)
-├── reports/metrics.json           # evaluation report from the last training run
-├── src/student_performance/
-│   ├── config.py                  # paths, feature lists, constants
-│   ├── data.py                    # generate / load / validate / clean data
-│   ├── preprocessing.py           # ColumnTransformer (impute, scale, encode)
-│   ├── train.py                   # CV model comparison, training, saving
-│   ├── evaluate.py                # metrics and permutation importance
-│   └── predict.py                 # inference, grading, what-if analysis
-├── tests/                         # pytest suite (data, model, app)
-└── .github/workflows/ci.yml       # lint, train and test on every push
+├── setup.bat start.bat stop.bat restart.bat health-check.bat   # Windows one-click scripts (+ .sh versions)
+├── Dockerfile  render.yaml  .env.example                       # deployment and configuration
+├── train.py                       # retrain the models
+├── src/student_performance/       # ML package: data, preprocessing, training, evaluation, prediction
+├── src/ai_brain/                  # AI Brain add-on: language detection, Ollama/Claude providers, fallback
+├── src/student_platform/          # web platform
+│   ├── main.py                    # FastAPI app, security middleware, health endpoint
+│   ├── routers/                   # auth.py, student.py, admin.py (REST API)
+│   ├── routers/ai.py  ai_models.py # AI Brain routes (/api/ai) and its own tables
+│   ├── models.py  db.py           # database tables (SQLAlchemy)
+│   ├── security.py                # password hashing, tokens, rate limiting
+│   ├── doctor.py                  # Student System Doctor
+│   ├── launcher.py  cli.py        # start/stop/status; init, create-admin, backup
+│   └── static/                    # responsive web app (HTML/CSS/JS, no build step)
+├── apps/android/                  # Android app (Kotlin, Gradle)
+├── apps/desktop/                  # Windows app (Electron, NSIS installer)
+├── tests/                         # 107 Python tests (30 for the AI Brain) + Android unit tests
+└── docs/                          # installation, deployment, architecture, reports
 ```
 
-## How it works
+## Documentation
 
-1. **Data**: `data.py` builds a reproducible synthetic dataset of 1,000 students (seed 42).
-   The score depends on the features with realistic effects (diminishing returns on study
-   time, an optimal sleep range, and so on) plus noise. About 3% missing values and 10
-   duplicate rows are injected so that cleaning is exercised.
-2. **Cleaning**: duplicates and rows without a target are dropped, numeric values are
-   clipped to valid ranges, unknown categories become missing, and a `passed` label
-   (score ≥ 50) is added.
-3. **Split**: an 80/20 train/test split, stratified on pass/fail.
-4. **Preprocessing**: numeric columns get median imputation and standard scaling;
-   categorical columns get most-frequent imputation and one-hot encoding.
-5. **Model selection**: each candidate pipeline is scored with 5-fold CV on the training
-   set. The best is refit on the full training set and evaluated once on the test set.
-6. **Explanation**: permutation importance measures how much test RMSE worsens when each
-   feature is shuffled.
-7. **Serving**: both pipelines are saved with `joblib` and loaded by the dashboard.
+| Document | Contents |
+|---|---|
+| [INSTALLATION.md](docs/INSTALLATION.md) | Install and run locally, scripts, troubleshooting |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Cloud hosting, environment variables, email, domain, HTTPS, backups |
+| [APPS.md](docs/APPS.md) | Android, Windows and browser-installed apps: installing, publishing releases, building, signing |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it fits together, data model, security measures |
+| [DIAGNOSTIC_REPORT.md](docs/DIAGNOSTIC_REPORT.md) | Inspection of the original project and what was fixed |
+| [CONSOLIDATION_REPORT.md](docs/CONSOLIDATION_REPORT.md) | Merged features, removed duplicates and files, fixes, backend status |
+| [AI_BRAIN.md](docs/AI_BRAIN.md) | AI Brain chatbot add-on: set-up (Ollama / Claude), privacy, safety, API, test report |
+| [TESTING_REPORT.md](docs/TESTING_REPORT.md) | What was tested, results, and remaining issues |
 
-## Features used
+## Development
 
-| Feature | Type | Description |
-|---|---|---|
-| `study_hours_per_week` | numeric | 0–40 |
-| `attendance_pct` | numeric | 0–100 |
-| `previous_score` | numeric | previous exam score, 0–100 |
-| `sleep_hours` | numeric | average per night |
-| `assignments_completed_pct` | numeric | 0–100 |
-| `tutoring_sessions_per_month` | numeric | 0–12 |
-| `parental_education` | category | No Degree, High School, Bachelor's, Master's |
-| `motivation_level` | category | Low, Medium, High |
-| `internet_access` | category | Yes / No |
-| `extracurricular` | category | Yes / No |
-
-Target: `final_score` (0–100). Grades: A ≥ 85, B ≥ 70, C ≥ 60, D ≥ 50, F < 50.
-
-## Using your own data
-
-Replace `data/student_performance.csv` with a CSV that has the columns above plus
-`final_score`, then run `python train.py` (or press **Retrain models** in the sidebar).
-To score new students without labels, use the **Batch predict** tab.
-
-## Limitations
-
-The bundled data is **synthetic**, so the metrics show how the pipeline performs on data with
-known structure; they do not describe real students. Predictions should support educators'
-judgement and must not replace it.
+```bash
+pip install -r requirements-dev.txt && pip install -e . --no-deps
+python -m student_platform.cli init
+pytest                     # all tests (SQLite)
+TEST_DATABASE_URL=postgresql://user:pass@localhost/db pytest tests/test_platform_*.py   # PostgreSQL
+ruff check . && ruff format --check .
+```
 
 ## License
 
