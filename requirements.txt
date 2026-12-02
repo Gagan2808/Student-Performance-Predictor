@@ -12,3 +12,5 @@ email-validator>=2.1
 python-multipart>=0.0.9
 httpx>=0.27
 packaging>=23.0
+# AI Brain add-on (cloud model; only used when ANTHROPIC_API_KEY is set)
+anthropic>=2.0

@@ -210,7 +210,9 @@ function renderNav(route) {
   const onPhone = state.user && state.user.local;
   if (state.user) {
     links.push(link("#/dashboard", "Dashboard"), link("#/predict", "New prediction"), link("#/history", "My history"),
-      link("#/insights", "How it works"));
+      link("#/insights", "How it works"),
+      // AI Brain add-on. Not added to the admin menu, which is already full (admins open it at #/ai).
+      state.user.role === "admin" ? null : link("#/ai", "AI Brain"));
     if (state.user.role === "admin") {
       links.push(h("span", { class: "nav-sep", "aria-hidden": "true" }), link("#/admin", "Admin"),
         link("#/admin/students", "Students"), link("#/admin/system", "System"), link("#/admin/apps", "Apps"));
@@ -1250,7 +1252,14 @@ const ROUTES = {
   "/admin/apps": { view: viewAdminApps, admin: true, title: "App management" },
   "/download": { view: viewDownload, public: true, title: "Download the app" },
   "/notifications": { view: viewNotifications, auth: true, title: "Notifications" },
+  "/ai": { view: viewAIBrain, auth: true, title: "AI Brain" },
 };
+
+// AI Brain add-on: its code lives in ai.js and is only loaded when the page is opened.
+async function viewAIBrain() {
+  const { viewAI } = await import("./ai.js");
+  return viewAI({ h, api, toast, page, setBusy, state, isLocal: Boolean(localApi()) });
+}
 
 function currentRoute() {
   const raw = location.hash.replace(/^#/, "") || "/";

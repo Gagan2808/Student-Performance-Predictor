@@ -17,6 +17,7 @@ Windows (Electron) apps.
 - **What-if analysis:** how much each habit change (study hours, attendance, tutoring…) would raise the score
 - **Private history and dashboard** with a progress chart. No other student can see your data.
 - **How it works:** model accuracy and the factors that matter most
+- **AI Brain:** a personal study chatbot in English, हिन्दी and Hinglish, with optional memory (local Ollama or Claude; see [docs/AI_BRAIN.md](docs/AI_BRAIN.md))
 - Works on phones, tablets and desktops, in light and dark mode
 
 **For administrators**
@@ -86,9 +87,11 @@ Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 ├── Dockerfile  render.yaml  .env.example                       # deployment and configuration
 ├── train.py                       # retrain the models
 ├── src/student_performance/       # ML package: data, preprocessing, training, evaluation, prediction
+├── src/ai_brain/                  # AI Brain add-on: language detection, Ollama/Claude providers, fallback
 ├── src/student_platform/          # web platform
 │   ├── main.py                    # FastAPI app, security middleware, health endpoint
 │   ├── routers/                   # auth.py, student.py, admin.py (REST API)
+│   ├── routers/ai.py  ai_models.py # AI Brain routes (/api/ai) and its own tables
 │   ├── models.py  db.py           # database tables (SQLAlchemy)
 │   ├── security.py                # password hashing, tokens, rate limiting
 │   ├── doctor.py                  # Student System Doctor
@@ -96,7 +99,7 @@ Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 │   └── static/                    # responsive web app (HTML/CSS/JS, no build step)
 ├── apps/android/                  # Android app (Kotlin, Gradle)
 ├── apps/desktop/                  # Windows app (Electron, NSIS installer)
-├── tests/                         # 77 Python tests + Android unit tests
+├── tests/                         # 107 Python tests (30 for the AI Brain) + Android unit tests
 └── docs/                          # installation, deployment, architecture, reports
 ```
 
@@ -110,6 +113,7 @@ Step by step: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it fits together, data model, security measures |
 | [DIAGNOSTIC_REPORT.md](docs/DIAGNOSTIC_REPORT.md) | Inspection of the original project and what was fixed |
 | [CONSOLIDATION_REPORT.md](docs/CONSOLIDATION_REPORT.md) | Merged features, removed duplicates and files, fixes, backend status |
+| [AI_BRAIN.md](docs/AI_BRAIN.md) | AI Brain chatbot add-on: set-up (Ollama / Claude), privacy, safety, API, test report |
 | [TESTING_REPORT.md](docs/TESTING_REPORT.md) | What was tested, results, and remaining issues |
 
 ## Development

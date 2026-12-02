@@ -10,11 +10,16 @@ from platform_conftest import H, login, logout, make_admin, register
 
 def fake_apk(signed=True) -> bytes:
     buf = io.BytesIO()
+
+    # Fixed timestamps: the same bytes every call (the clock could otherwise tick over between two calls).
+    def entry(name):
+        return zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+
     with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("AndroidManifest.xml", b"\x03\x00\x08\x00manifest")
-        z.writestr("classes.dex", b"dex\n035\x00")
+        z.writestr(entry("AndroidManifest.xml"), b"\x03\x00\x08\x00manifest")
+        z.writestr(entry("classes.dex"), b"dex\n035\x00")
         if signed:
-            z.writestr("META-INF/CERT.RSA", b"sig")
+            z.writestr(entry("META-INF/CERT.RSA"), b"sig")
     return buf.getvalue()
 
 

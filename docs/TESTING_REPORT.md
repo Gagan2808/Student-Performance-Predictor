@@ -89,6 +89,17 @@ Chromium via Playwright, Docker 29). "Not tested" items are listed honestly at t
 | Release build on the device | Signed release APK: offline start, prediction, insights; no crashes in the log | ✅ |
 | Lint, doctor | `ruff`; System Doctor 0 errors | ✅ |
 
+## AI Brain add-on (2026-12-02)
+
+Full details: [AI_BRAIN.md](AI_BRAIN.md#test-report).
+
+| Check | How | Result |
+|---|---|---|
+| Existing features | The 77 existing tests, on SQLite and PostgreSQL; browser check of every student page and a prediction; header layout measured before and after | ✅ unchanged |
+| AI Brain | 30 new tests (providers against protocol-level mocks of Ollama and the Claude API, fallback, memory, privacy, safety, limits) and 24 browser checks | ✅ |
+| Start-up, doctor, Android build, fresh install | `restart.sh`, `health-check.sh`, System Doctor 0 errors, `assembleDebug` + unit tests, fresh virtual environment with `pip check` | ✅ |
+| With a real language model | Not possible here (Ollama downloads blocked, no API key) | ⏳ needs your PC: install Ollama, `ollama pull llama3.2`, ask one question |
+
 ## Not tested here (needs your environment)
 
 | Item | Why | What to do |
@@ -113,3 +124,4 @@ Chromium via Playwright, Docker 29). "Not tested" items are listed honestly at t
 - The bundled data is synthetic, so accuracy figures describe that data, not real students.
 - Free hosting tiers sleep when idle (slow first visit) and have database limits; use a paid tier for daily school use.
 - The System Doctor is rule-based (deterministic checks with explanations), not an AI language model.
+- The AI Brain's answers are only as good as the model you connect; small local models make more mistakes, especially in Hindi.

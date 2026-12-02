@@ -27,7 +27,7 @@ from . import __version__, app_settings, ml_service
 from .db import get_db, init_db
 from .logging_setup import configure_logging
 from .monitoring import metrics
-from .routers import admin, apps, auth, notifications, student
+from .routers import admin, ai, apps, auth, notifications, student
 from .settings import get_settings
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -42,6 +42,8 @@ PWA_SHELL = [
     "icons/icon-512.png",
     "offline.html",
     "js/offline.js",
+    "js/ai.js",  # AI Brain add-on
+    "css/ai.css",
 ]
 
 
@@ -241,6 +243,7 @@ def create_app() -> FastAPI:
     app.include_router(apps.router)
     app.include_router(apps.admin)
     app.include_router(notifications.router)
+    app.include_router(ai.router)  # AI Brain add-on (separate routes under /api/ai)
 
     fingerprint = static_fingerprint()
     sw_source = (STATIC_DIR / "sw.js").read_text(encoding="utf-8").replace("__VERSION__", fingerprint)
