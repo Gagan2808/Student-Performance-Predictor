@@ -20,6 +20,8 @@ the owner's latest message → this file → everything else.
 - The only file names that contain a tool name are the ones the tool requires (`CLAUDE.md`); their text must not name the tool.
 
 ## 3. Hard rules (never break these)
+0. **`AGENTS.md` is the highest authority and is always followed.** Keep it in mind during every task. **Never edit, update
+   or change `AGENTS.md` unless the owner asks for it or says yes** in that conversation.
 1. **Never commit or push to `main`.** Not directly, not "just a small fix", not with force.
 2. **Never merge a pull request. Never pull/check out a PR to merge it.** The owner merges.
 3. **Never run, trigger, re-run, dispatch or wait for GitHub Actions workflows.** Do not edit workflows to make them run.
@@ -34,7 +36,19 @@ the owner's latest message → this file → everything else.
 9. Never force-push, rewrite published history, or delete remote branches unless the owner asks in that message.
 
 ## 4. Branches and pull requests
-Create the **draft PR first**, then work inside its branch. Branch name = PR title, in one of three forms:
+**Never create a new PR if one already exists.** Decide in this order:
+
+1. **An open or draft PR already exists** → work in that PR and its branch. Do **not** create a new PR or branch.
+   Keep pushing to it, even for a different topic, until the owner merges it.
+2. **No PR exists and only `main` is left** → create **one** new **draft** PR with a proper name (table below),
+   then work inside its branch.
+3. After step 2, **do not create another PR** until the owner has merged that PR (or only `main` is left again).
+
+**Branches and PRs to leave alone:** do not work on, push to, or count as "the PR to work in" any branch or PR for
+**builds, releases or dependabot** (for example `dependabot/*`, release or build branches/PRs). Skip them and use the
+other open or draft PR; if there is none, follow step 2.
+
+Name = branch name = PR title, in one of three forms:
 
 | Kind of work | Name | Example |
 |---|---|---|
@@ -42,16 +56,17 @@ Create the **draft PR first**, then work inside its branch. Branch name = PR tit
 | Modify existing behaviour or docs | `change/<area>` | `change/dashboard-layout` |
 | Bug fix | `fix/<area>` | `fix/login-redirect` |
 
-- Lower-case, words joined by `-`, short and specific to the area. One branch = one topic.
-- Always branch from the latest `origin/main`. Open the PR as **draft** (`draft: true`), base `main`, title = branch name.
+- Lower-case, words joined by `-`, short and specific to the area. Always branch from the latest `origin/main`.
+- Open the PR as **draft** (`draft: true`), base `main`, title = branch name.
 - PR description: what changed, why, how it was checked locally, what was *not* checked. No tool names, no footers.
-- Keep pushing to the same branch until the owner says the work is done. Leave the PR as draft unless the owner asks otherwise.
+- Leave the PR as draft unless the owner asks otherwise.
 - Use the pull request template in `.github/pull_request_template.md` if it exists on the branch.
 
 ## 5. Working steps for every task
 1. Read the files in section 1. Look at `git status` and the current branch.
 2. Understand the task. If it is unclear or touches a critical component (rule 6), ask the owner.
-3. `git fetch origin`; create the branch from `origin/main`; open the **draft PR** (section 4).
+3. `git fetch origin`; check for an existing open/draft PR and use it (section 4). Only if none exists, create the branch
+   from `origin/main` and open the **draft PR**.
 4. Make the smallest correct change. Follow the code rules (section 7). Add or update tests.
 5. Run the local checks (section 8). Fix everything you broke. Report anything you could not run.
 6. Update the project files: **`PROJECT_STATE.md`** (current state) and **`CHANGELOG.md`** (one short entry), plus any affected `docs/` page.
@@ -100,6 +115,6 @@ Android: `cd apps/android && ./gradlew testDebugUnitTest assembleDebug`. Desktop
 - Never leave them out of a commit that changes behaviour, structure or process.
 
 ## 10. Definition of done
-Draft PR exists with the correct name · change is minimal and additive · tests added/updated and run locally ·
+A draft PR exists (the existing one reused, or one new PR only when none existed) with the correct name · change is minimal and additive · tests added/updated and run locally ·
 `PROJECT_STATE.md` and `CHANGELOG.md` updated · committed as Gagan2808 with no tool names anywhere · pushed to the branch ·
 nothing pushed to `main` · nothing merged · no workflow run · owner informed with honest results.
