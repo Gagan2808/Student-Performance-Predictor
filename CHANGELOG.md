@@ -3,6 +3,7 @@
 One short entry per piece of work, newest first (see `AGENTS.md`, section 9). Format: `date — area — what changed`.
 
 ## Unreleased
+- 2026-12-07 — process — `AGENTS.md`: reuse an existing open/draft PR instead of creating a new one, new PR only when just `main` is left, skip build/release/dependabot branches, never edit `AGENTS.md` without the owner's word.
 - 2026-12-07 — process — Added `AGENTS.md` (rules for all AI tools and agents), `CLAUDE.md` pointer, `PROJECT_STATE.md` and this changelog.
 
 ## History (before this file existed)

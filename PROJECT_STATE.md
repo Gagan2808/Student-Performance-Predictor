@@ -13,7 +13,8 @@ an Android app, a Windows app and a PWA. Owner: Gagan2808.
 |---|---|
 | `main` | Stable, the only long-lived branch. Contains everything below under "Done". Never commit to it directly. |
 | `ci/pr-validation` | Pushed, **not merged**: PR Validation workflow (11 jobs, all green on its last run), browser tests in `tests/e2e/`, bandit suppressions, PR template, `docs/PR_VALIDATION.md`. Waiting for the owner's decision. |
-| `change/agent-rules-and-project-docs` | This work: `AGENTS.md`, `CLAUDE.md`, `PROJECT_STATE.md`, `CHANGELOG.md`. Draft PR. |
+| `change/agent-rules-and-project-docs` | Merged into `main` (PR #3): `AGENTS.md`, `CLAUDE.md`, `PROJECT_STATE.md`, `CHANGELOG.md`. |
+| `change/agents-pr-rules` | Draft PR: updated PR rules in `AGENTS.md` (reuse existing PR, skip build/release/dependabot, no edits to `AGENTS.md` without the owner). |
 
 ## Done (on `main`)
 - ML model, data pipeline, tests (original Streamlit analysis consolidated into the platform).
